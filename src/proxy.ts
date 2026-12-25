@@ -6,12 +6,11 @@ export function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   if (
     /\/settings\/ai(?:\/|$)/.test(path) ||
-    /\/p\/[^/]+\/(coding|codebook|themes|patterns|quotes|memos|mixed|writeup|reports|search)(?:\/|$)/.test(
+    /\/p\/[^/]+\/(coding|codebook|themes|patterns|quotes|memos|mixed|writeup|search)(?:\/|$)/.test(
       path,
-    ) ||
-    /\/s\/[^/]+\/(analyze|results)(?:\/|$)/.test(path)
+    )
   ) {
-    return new NextResponse("This app is for data collection.", {
+    return new NextResponse("This feature is unavailable.", {
       status: 404,
     });
   }

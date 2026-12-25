@@ -1,6 +1,6 @@
 # Lyze
 
-Research data collection with surveys, interview guides, participant consent, session recordings, manual transcripts and CSV imports. AI assistance and automatic transcription are unavailable. An optional, explicitly labeled synthetic thesis fixture is available for demonstration only. Existing research records are preserved.
+Research data collection and reporting with surveys, interview guides, participant consent, session recordings, manual transcripts and CSV imports. AI assistance and automatic transcription are unavailable. An optional, explicitly labeled synthetic thesis fixture is available for demonstration only. Existing research records are preserved.
 
 ## Run locally
 
@@ -25,6 +25,12 @@ The instruments are transcribed from the supplied thesis. TTQ is omitted at the 
 Setup is atomic and repeat clicks open the existing project. It starts with zero participants and zero responses. Review the English instruments and consent information, supply researcher contact and any applicable ethics details, and arrange the Persian version described in the thesis before publishing. No ethics approval is asserted by the template. Declining survey consent ends participation before the questionnaire.
 
 Use each survey's builder to review and publish, then its Share tab to obtain a real participant link. Interview guides and transcripts remain editable. Uploading a recording stores the file and preserves any existing transcript. Enter or import the transcript yourself.
+
+## Reports and PDF exports
+
+Open a project's **Reports** tab. **Build data report** assembles charts and tables from saved answers without a model or AI-written narrative. **Blank report** supports manual text, chart and table blocks. Reports can be edited, previewed for PDF, printed or saved as PDF through the browser, downloaded as Markdown, and optionally shared by link. Survey **Results** and **Analyze** tabs provide ordinary descriptive statistics and statistical tools. AI writing and other model entry points remain disabled.
+
+Reports containing demonstration studies or generated responses carry a sample-data notice in the editor, on read-only pages, in PDF/print output and in Markdown exports, independently of report titles and editable blocks.
 
 ## Optional synthetic demonstration
 

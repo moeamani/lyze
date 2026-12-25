@@ -7,9 +7,15 @@ import { newToken } from "@/lib/ids";
 import { blocksSchema, newBlockId, type Block } from "@/lib/reports/blocks";
 import { cleanProse } from "@/lib/writeup/style";
 import { db } from "@/server/db";
-import { projects, reports, studies, writeups } from "@/server/db/schema";
+import {
+  projects,
+  reports,
+  studies,
+  writeups,
+  responses,
+} from "@/server/db/schema";
 import { collectionOnly } from "@/server/services/collection-only";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, or } from "drizzle-orm";
 import { z } from "zod";
 import { requireWorkspace } from "./access";
 import { loadStudyDataset } from "./analysis";
@@ -166,6 +172,7 @@ export type ResolvedQuestion = {
   study: string;
 };
 export type ResolvedReport = {
+  provenance?: string;
   questions: Record<string, ResolvedQuestion>;
   quotes: Record<
     string,
@@ -201,6 +208,21 @@ export async function resolveReport(
     joint: null,
     writeups: {},
   };
+  const [sample] = await db
+    .select({ id: studies.id })
+    .from(studies)
+    .leftJoin(responses, eq(responses.studyId, studies.id))
+    .where(
+      and(
+        eq(studies.workspaceId, workspaceId),
+        eq(studies.projectId, projectId),
+        or(eq(studies.isDemo, true), eq(responses.source, "generated")),
+      ),
+    )
+    .limit(1);
+  if (sample)
+    out.provenance =
+      "Sample dataset — includes synthetic responses and simulated dates. Not evidence of genuine participant collection.";
   const studyIds = [
     ...new Set(
       blocks.flatMap((b) => (b.type === "question" ? [b.studyId] : [])),
@@ -416,6 +438,43 @@ export async function generateReport(
   });
 }
 
+/** Assemble live charts and tables from stored answers. No model calls or drafted narrative. */
+export async function buildDataReport(
+  userId: string,
+  workspaceId: string,
+  projectId: string,
+) {
+  await requireWorkspace(userId, workspaceId, "content:analyze");
+  const project = await getProject(workspaceId, projectId);
+  const sources = await reportSources(workspaceId, projectId);
+  const blocks: Block[] = [];
+  let previous = "";
+  for (const question of sources.questions) {
+    if (
+      ["data_origin", "simulation_record_id", "simulated_at"].includes(
+        question.questionId,
+      )
+    )
+      continue;
+    if (blocks.length >= 198) break;
+    if (previous !== question.studyId) {
+      blocks.push({ id: newBlockId(), type: "heading", text: question.study });
+      previous = question.studyId;
+    }
+    blocks.push({
+      id: newBlockId(),
+      type: "question",
+      studyId: question.studyId,
+      questionId: question.questionId,
+      note: "",
+    });
+  }
+  return createReport(userId, workspaceId, projectId, {
+    title: `Data report — ${project.name}`,
+    blocks,
+  });
+}
+
 /** A report as Markdown, for pasting into a thesis chapter or a document editor. */
 export function reportMarkdown(
   title: string,
@@ -423,6 +482,7 @@ export function reportMarkdown(
   data: ResolvedReport,
 ): string {
   const out: string[] = [`# ${title}`];
+  if (data.provenance) out.push(data.provenance);
   for (const b of blocks) {
     if (b.type === "heading") out.push(`## ${b.text}`);
     else if (b.type === "text") out.push(b.text);

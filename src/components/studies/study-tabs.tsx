@@ -3,6 +3,8 @@
 import { cn } from "@/lib/utils";
 import {
   CalendarClockIcon,
+  BarChart3Icon,
+  SigmaIcon,
   InboxIcon,
   LayoutDashboardIcon,
   ListChecksIcon,
@@ -53,6 +55,18 @@ export function StudyTabs({
             label: t("responses"),
             icon: InboxIcon,
             active: at("responses"),
+          },
+          {
+            href: `${base}/results`,
+            label: t("results"),
+            icon: BarChart3Icon,
+            active: at("results"),
+          },
+          {
+            href: `${base}/analyze`,
+            label: t("analyze"),
+            icon: SigmaIcon,
+            active: at("analyze"),
           },
         ]
       : []),

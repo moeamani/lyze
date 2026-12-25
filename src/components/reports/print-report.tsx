@@ -2,11 +2,19 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import type { Block } from "@/lib/reports/blocks";
-import type { ResolvedQuestion, ResolvedReport } from "@/server/services/reports";
+import type {
+  ResolvedQuestion,
+  ResolvedReport,
+} from "@/server/services/reports";
 import { direction, type Locale } from "@/i18n/config";
 import { Markdown } from "@/components/writeup/markdown";
 import { cn } from "@/lib/utils";
-import { PrintBarChart, PrintColumnChart, PrintStackedChart, divergingColors } from "./print-charts";
+import {
+  PrintBarChart,
+  PrintColumnChart,
+  PrintStackedChart,
+  divergingColors,
+} from "./print-charts";
 
 type Numbers = Map<string, string>;
 
@@ -32,14 +40,29 @@ function questionKind(q: ResolvedQuestion): "figure" | "table" | null {
   }
 }
 
-const num = (x: number | null | undefined, d = 2) => (x === null || x === undefined || !Number.isFinite(x) ? "—" : x.toFixed(d));
+const num = (x: number | null | undefined, d = 2) =>
+  x === null || x === undefined || !Number.isFinite(x) ? "—" : x.toFixed(d);
 
 /**
  * A report laid out for paper: a title block, numbered figures with APA-style captions, charts
  * drawn for print (see print-charts), notes with n and descriptive statistics, and plain tables.
  * This is what "Print / Save as PDF" produces; the screen version stays interactive.
  */
-export function PrintReport({ title, project, generatedAt, blocks, data, className }: { title: string; project?: string; generatedAt: string; blocks: Block[]; data: ResolvedReport; className?: string }) {
+export function PrintReport({
+  title,
+  project,
+  generatedAt,
+  blocks,
+  data,
+  className,
+}: {
+  title: string;
+  project?: string;
+  generatedAt: string;
+  blocks: Block[];
+  data: ResolvedReport;
+  className?: string;
+}) {
   const t = useTranslations("reportBuilder.pdf");
   const locale = useLocale() as Locale;
   const rtl = direction(locale) === "rtl";
@@ -48,27 +71,60 @@ export function PrintReport({ title, project, generatedAt, blocks, data, classNa
   let figures = 0;
   let tables = 0;
   for (const b of blocks) {
-    const kind = b.type === "question" ? (data.questions[b.id] ? questionKind(data.questions[b.id]!) : null) : b.type === "joint" && data.joint ? "table" : null;
+    const kind =
+      b.type === "question"
+        ? data.questions[b.id]
+          ? questionKind(data.questions[b.id]!)
+          : null
+        : b.type === "joint" && data.joint
+          ? "table"
+          : null;
     if (kind === "figure") numbers.set(b.id, t("figure", { n: ++figures }));
     if (kind === "table") numbers.set(b.id, t("table", { n: ++tables }));
   }
-  const studies = [...new Set(Object.values(data.questions).map((q) => q.study))];
-  const date = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" }).format(new Date(generatedAt));
+  const studies = [
+    ...new Set(Object.values(data.questions).map((q) => q.study)),
+  ];
+  const date = new Intl.DateTimeFormat(locale, {
+    dateStyle: "long",
+    timeZone: "UTC",
+  }).format(new Date(generatedAt));
   return (
     <article dir={rtl ? "rtl" : "ltr"} className={cn("print-doc", className)}>
       <header className="print-titleblock">
         <h1>{title}</h1>
-        <p>{[project, studies.length ? studies.join(", ") : null, date].filter(Boolean).join(" · ")}</p>
+        {data.provenance && <p className="print-note">{data.provenance}</p>}
+        <p>
+          {[project, studies.length ? studies.join(", ") : null, date]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
       </header>
       {blocks.map((b) => (
-        <PrintBlock key={b.id} block={b} data={data} label={numbers.get(b.id) ?? null} rtl={rtl} />
+        <PrintBlock
+          key={b.id}
+          block={b}
+          data={data}
+          label={numbers.get(b.id) ?? null}
+          rtl={rtl}
+        />
       ))}
       <footer className="print-colophon">{t("colophon", { date })}</footer>
     </article>
   );
 }
 
-function PrintBlock({ block, data, label, rtl }: { block: Block; data: ResolvedReport; label: string | null; rtl: boolean }) {
+function PrintBlock({
+  block,
+  data,
+  label,
+  rtl,
+}: {
+  block: Block;
+  data: ResolvedReport;
+  label: string | null;
+  rtl: boolean;
+}) {
   const t = useTranslations("reportBuilder.pdf");
   switch (block.type) {
     case "heading":
@@ -89,7 +145,9 @@ function PrintBlock({ block, data, label, rtl }: { block: Block; data: ResolvedR
     }
     case "question": {
       const q = data.questions[block.id];
-      return q ? <QuestionFigure q={q} note={block.note} label={label} rtl={rtl} /> : null;
+      return q ? (
+        <QuestionFigure q={q} note={block.note} label={label} rtl={rtl} />
+      ) : null;
     }
     case "quote": {
       const q = data.quotes[block.id];
@@ -97,7 +155,12 @@ function PrintBlock({ block, data, label, rtl }: { block: Block; data: ResolvedR
       return (
         <figure className="print-quote">
           <blockquote dir="auto">“{q.text}”</blockquote>
-          <figcaption>— {[q.who, q.source, q.codes.map((c) => c.name).join(", ")].filter(Boolean).join(" · ")}</figcaption>
+          <figcaption>
+            —{" "}
+            {[q.who, q.source, q.codes.map((c) => c.name).join(", ")]
+              .filter(Boolean)
+              .join(" · ")}
+          </figcaption>
         </figure>
       );
     }
@@ -110,7 +173,8 @@ function PrintBlock({ block, data, label, rtl }: { block: Block; data: ResolvedR
           {th.description && <p>{th.description}</p>}
           {th.codes.length > 0 && (
             <p className="print-note">
-              <em>{t("codes")}</em> {th.codes.map((c) => `${c.name} (${c.count})`).join(", ")}
+              <em>{t("codes")}</em>{" "}
+              {th.codes.map((c) => `${c.name} (${c.count})`).join(", ")}
             </p>
           )}
         </section>
@@ -141,13 +205,21 @@ function PrintBlock({ block, data, label, rtl }: { block: Block; data: ResolvedR
                   <td>{r.name}</td>
                   <td className="num">{r.qual.passages || "—"}</td>
                   <td className="num">{r.qual.people || "—"}</td>
-                  <td className="num">{r.quant.respondents ? `${r.quant.respondents} (${Math.round(r.quant.share * 100)}%)` : "—"}</td>
+                  <td className="num">
+                    {r.quant.respondents
+                      ? `${r.quant.respondents} (${Math.round(r.quant.share * 100)}%)`
+                      : "—"}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
           <p className="print-note">
-            <em>{t("noteLabel")}</em> {t("jointNote", { sessions: j.sessions, respondents: j.respondents })}
+            <em>{t("noteLabel")}</em>{" "}
+            {t("jointNote", {
+              sessions: j.sessions,
+              respondents: j.respondents,
+            })}
           </p>
         </figure>
       );
@@ -156,7 +228,17 @@ function PrintBlock({ block, data, label, rtl }: { block: Block; data: ResolvedR
 }
 
 /** One survey question as a numbered figure (or table, for text answers) with its note. */
-function QuestionFigure({ q, note, label, rtl }: { q: ResolvedQuestion; note: string; label: string | null; rtl: boolean }) {
+function QuestionFigure({
+  q,
+  note,
+  label,
+  rtl,
+}: {
+  q: ResolvedQuestion;
+  note: string;
+  label: string | null;
+  rtl: boolean;
+}) {
   const t = useTranslations("reportBuilder.pdf");
   const s = q.summary;
   const answered = t("answered", { n: s.answered, total: s.total });
@@ -167,30 +249,93 @@ function QuestionFigure({ q, note, label, rtl }: { q: ResolvedQuestion; note: st
     case "choice":
     case "multi": {
       const shown = s.categories.filter((c) => c.count > 0);
-      const unchosen = s.categories.filter((c) => c.count === 0).map((c) => c.label);
-      body = shown.length ? <PrintBarChart rows={shown} label={q.title} rtl={rtl} /> : null;
+      const unchosen = s.categories
+        .filter((c) => c.count === 0)
+        .map((c) => c.label);
+      body = shown.length ? (
+        <PrintBarChart rows={shown} label={q.title} rtl={rtl} />
+      ) : null;
       if (s.kind === "multi") notes.push(t("multiNote"));
-      if (unchosen.length) notes.push(t("unchosen", { options: unchosen.join(", ") }));
+      if (unchosen.length)
+        notes.push(t("unchosen", { options: unchosen.join(", ") }));
       break;
     }
     case "scale": {
       const st = s.stats;
-      const stats = t("stats", { m: num(st.mean), sd: num(st.sd), mdn: num(st.median, st.median !== null && Number.isInteger(st.median) ? 0 : 2), min: num(st.min, 0), max: num(st.max, 0) });
+      const stats = t("stats", {
+        m: num(st.mean),
+        sd: num(st.sd),
+        mdn: num(
+          st.median,
+          st.median !== null && Number.isInteger(st.median) ? 0 : 2,
+        ),
+        min: num(st.min, 0),
+        max: num(st.max, 0),
+      });
       if (q.type === "likert" && s.categories?.length) {
         const total = s.categories.reduce((a, c) => a + c.count, 0) || 1;
-        body = <PrintStackedChart rows={[{ label: "", percents: s.categories.map((c) => (c.count / total) * 100) }]} columns={s.categories.map((c) => `${c.label} (${c.count})`)} colors={divergingColors(s.categories.length)} label={q.title} rtl={rtl} />;
+        body = (
+          <PrintStackedChart
+            rows={[
+              {
+                label: "",
+                percents: s.categories.map((c) => (c.count / total) * 100),
+              },
+            ]}
+            columns={s.categories.map((c) => `${c.label} (${c.count})`)}
+            colors={divergingColors(s.categories.length)}
+            label={q.title}
+            rtl={rtl}
+          />
+        );
       } else if (s.categories?.length) {
-        body = <PrintColumnChart bars={s.categories.map((c) => ({ label: c.label, count: c.count }))} label={q.title} yTitle={t("respondentsAxis")} rtl={rtl} />;
+        body = (
+          <PrintColumnChart
+            bars={s.categories.map((c) => ({ label: c.label, count: c.count }))}
+            label={q.title}
+            yTitle={t("respondentsAxis")}
+            rtl={rtl}
+          />
+        );
       } else if (s.bins?.length) {
-        body = <PrintColumnChart bars={s.bins.map((b) => ({ label: b.x1 - b.x0 <= 1 && Number.isInteger(b.x0) ? String(b.x0) : `${b.x0}–${b.x1}`, count: b.count }))} label={q.title} yTitle={t("respondentsAxis")} rtl={rtl} />;
+        body = (
+          <PrintColumnChart
+            bars={s.bins.map((b) => ({
+              label:
+                b.x1 - b.x0 <= 1 && Number.isInteger(b.x0)
+                  ? String(b.x0)
+                  : `${b.x0}–${b.x1}`,
+              count: b.count,
+            }))}
+            label={q.title}
+            yTitle={t("respondentsAxis")}
+            rtl={rtl}
+          />
+        );
       }
       notes.push(stats);
-      if (s.nps?.score !== null && s.nps) notes.push(t("nps", { score: s.nps.score!, promoters: s.nps.promoters, passives: s.nps.passives, detractors: s.nps.detractors }));
+      if (s.nps?.score !== null && s.nps)
+        notes.push(
+          t("nps", {
+            score: s.nps.score!,
+            promoters: s.nps.promoters,
+            passives: s.nps.passives,
+            detractors: s.nps.detractors,
+          }),
+        );
       break;
     }
     case "matrix": {
       if (!s.multiple && s.columns.length >= 2) {
-        body = <PrintStackedChart rows={s.rows.map((r) => ({ label: r.label, percents: r.percents }))} columns={s.columns} colors={divergingColors(s.columns.length)} label={q.title} rtl={rtl} />;
+        body = (
+          <PrintStackedChart
+            rows={s.rows.map((r) => ({ label: r.label, percents: r.percents }))}
+            columns={s.columns}
+            colors={divergingColors(s.columns.length)}
+            label={q.title}
+            rtl={rtl}
+          />
+        );
       } else {
         body = (
           <table className="print-table">
@@ -222,11 +367,35 @@ function QuestionFigure({ q, note, label, rtl }: { q: ResolvedQuestion; note: st
       break;
     }
     case "ranking":
-      body = <PrintBarChart rows={s.items.map((it) => ({ label: it.label, count: 0, percent: it.firstPercent }))} valueLabel={(r) => t("rankedFirst", { p: Math.round(r.percent) })} label={q.title} rtl={rtl} />;
-      notes.push(t("ranking", { items: s.items.map((it) => `${it.label} ${num(it.meanRank)}`).join("; ") }));
+      body = (
+        <PrintBarChart
+          rows={s.items.map((it) => ({
+            label: it.label,
+            count: 0,
+            percent: it.firstPercent,
+          }))}
+          valueLabel={(r) => t("rankedFirst", { p: Math.round(r.percent) })}
+          label={q.title}
+          rtl={rtl}
+        />
+      );
+      notes.push(
+        t("ranking", {
+          items: s.items
+            .map((it) => `${it.label} ${num(it.meanRank)}`)
+            .join("; "),
+        }),
+      );
       break;
     case "date":
-      body = s.byMonth.length ? <PrintColumnChart bars={s.byMonth.map((m) => ({ label: m.month, count: m.count }))} label={q.title} yTitle={t("respondentsAxis")} rtl={rtl} /> : null;
+      body = s.byMonth.length ? (
+        <PrintColumnChart
+          bars={s.byMonth.map((m) => ({ label: m.month, count: m.count }))}
+          label={q.title}
+          yTitle={t("respondentsAxis")}
+          rtl={rtl}
+        />
+      ) : null;
       break;
     case "text":
       body = (
