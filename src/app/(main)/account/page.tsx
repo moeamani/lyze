@@ -1,17 +1,22 @@
-import type { Metadata } from "next";
-import Link from "next/link";
-import { getTranslations } from "next-intl/server";
-import { ArrowLeftIcon, LogOutIcon } from "lucide-react";
-import { requireUser } from "@/server/auth";
-import { signOutAction } from "@/server/actions/auth";
-import { lastWorkspaceSlug } from "@/server/preferences";
-import { ProfileForm } from "@/components/account/profile-form";
-import { Preferences } from "@/components/account/preferences";
 import { AccountData } from "@/components/account/account-data";
-import { DevModeToggle } from "@/components/account/dev-mode";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Preferences } from "@/components/account/preferences";
+import { ProfileForm } from "@/components/account/profile-form";
 import { PageContainer, PageHeader } from "@/components/common/page-header";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { signOutAction } from "@/server/actions/auth";
+import { requireUser } from "@/server/auth";
+import { lastWorkspaceSlug } from "@/server/preferences";
+import { ArrowLeftIcon, LogOutIcon } from "lucide-react";
+import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
+import Link from "next/link";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("account");
@@ -48,14 +53,6 @@ export default async function AccountPage() {
         </CardHeader>
         <CardContent>
           <Preferences />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("devMode.title")}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <DevModeToggle on={user.devMode} />
         </CardContent>
       </Card>
       <Card>

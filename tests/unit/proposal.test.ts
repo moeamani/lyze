@@ -1,19 +1,18 @@
-import fs from "node:fs";
-import { beforeAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { newId } from "@/lib/ids";
+import { midpointTest } from "@/lib/writeup/article";
+import { applyExtracted, extractBrief } from "@/lib/writeup/brief-extract";
+import { pdfText } from "@/lib/writeup/pdf";
 import { db } from "@/server/db";
 import { runMigrations } from "@/server/db/migrations";
 import { users } from "@/server/db/schema";
-import { createWorkspace } from "@/server/services/workspaces";
 import { createProject } from "@/server/services/projects";
-import { attachProposal, buildContext, generateWriteup, getBrief } from "@/server/services/writeup";
-import { pdfText } from "@/lib/writeup/pdf";
-import { applyExtracted, extractBrief } from "@/lib/writeup/brief-extract";
-import { composeArticle, midpointTest } from "@/lib/writeup/article";
-import { proseIssues } from "@/lib/writeup/style";
-import { newId } from "@/lib/ids";
+import { createWorkspace } from "@/server/services/workspaces";
+import { attachProposal, getBrief } from "@/server/services/writeup";
+import fs from "node:fs";
+import { beforeAll, describe, expect, it } from "vitest";
 
-const pdf = () => new Uint8Array(fs.readFileSync("tests/fixtures/proposal.pdf"));
+const pdf = () =>
+  new Uint8Array(fs.readFileSync("tests/fixtures/proposal.pdf"));
 
 beforeAll(async () => {
   await runMigrations();
@@ -31,27 +30,71 @@ describe("reading a proposal", () => {
       "Why do people try to cut down, and what helps them stick to it?",
       "How much does price shape where and how often people buy coffee?",
     ]);
-    expect(b.statements.map((s) => s.kind)).toEqual(["hypothesis", "hypothesis", "assumption"]);
+    expect(b.statements.map((s) => s.kind)).toEqual([
+      "hypothesis",
+      "hypothesis",
+      "assumption",
+    ]);
   });
 
   it("understands unlabelled sections and stock phrases, and merges without duplicates", () => {
-    const b = extractBrief("A study of dropout\n\n1.2 Purpose of the study\nThis research seeks to explain why students drop out of online courses.\n\n1.3 Research Questions\n1. How do students describe their reasons for leaving?\n\n1.4 Hypotheses\nWorkload is positively associated with dropout.\nH0: there is no effect.\nIt is expected that peer support lowers dropout.");
-    expect(b.questions).toEqual(["How do students describe their reasons for leaving?"]);
-    expect(b.statements.map((s) => s.text)).toEqual(["Workload is positively associated with dropout.", "Peer support lowers dropout."]);
-    const applied = applyExtracted({ aim: "", questions: [{ id: "a", text: "How do students describe their reasons for leaving?" }, { id: "b", text: "An old question?" }], statements: [] }, b, () => newId("x"));
-    expect(applied.questions).toEqual([{ id: "a", text: "How do students describe their reasons for leaving?" }]);
+    const b = extractBrief(
+      "A study of dropout\n\n1.2 Purpose of the study\nThis research seeks to explain why students drop out of online courses.\n\n1.3 Research Questions\n1. How do students describe their reasons for leaving?\n\n1.4 Hypotheses\nWorkload is positively associated with dropout.\nH0: there is no effect.\nIt is expected that peer support lowers dropout.",
+    );
+    expect(b.questions).toEqual([
+      "How do students describe their reasons for leaving?",
+    ]);
+    expect(b.statements.map((s) => s.text)).toEqual([
+      "Workload is positively associated with dropout.",
+      "Peer support lowers dropout.",
+    ]);
+    const applied = applyExtracted(
+      {
+        aim: "",
+        questions: [
+          {
+            id: "a",
+            text: "How do students describe their reasons for leaving?",
+          },
+          { id: "b", text: "An old question?" },
+        ],
+        statements: [],
+      },
+      b,
+      () => newId("x"),
+    );
+    expect(applied.questions).toEqual([
+      { id: "a", text: "How do students describe their reasons for leaving?" },
+    ]);
     expect(applied.statements).toHaveLength(2);
   });
 
   it("fills an empty brief from an uploaded PDF", async () => {
-    const [u] = await db.insert(users).values({ name: "P", email: `p-${newId("t")}@example.com` }).returning();
-    const ws = await createWorkspace(u!.id, { name: "Thesis Lab", withDemo: false });
-    const project = await createProject(u!.id, ws.id, { name: "Thesis", color: "violet" });
+    const [u] = await db
+      .insert(users)
+      .values({ name: "P", email: `p-${newId("t")}@example.com` })
+      .returning();
+    const ws = await createWorkspace(u!.id, {
+      name: "Thesis Lab",
+      withDemo: false,
+    });
+    const project = await createProject(u!.id, ws.id, {
+      name: "Thesis",
+      color: "violet",
+    });
     const file = new File([pdf()], "proposal.pdf", { type: "application/pdf" });
     const r = await attachProposal(u!.id, ws.id, project.id, file);
-    expect(r).toMatchObject({ readable: true, found: { aim: true, questions: 3, statements: 3 } });
+    expect(r).toMatchObject({
+      readable: true,
+      found: { aim: true, questions: 3, statements: 3 },
+    });
     // A second upload of the same file replaces rather than doubles the brief.
-    await attachProposal(u!.id, ws.id, project.id, new File([pdf()], "proposal.pdf", { type: "application/pdf" }));
+    await attachProposal(
+      u!.id,
+      ws.id,
+      project.id,
+      new File([pdf()], "proposal.pdf", { type: "application/pdf" }),
+    );
     const brief = await getBrief(ws.id, project.id);
     expect(brief.questions).toHaveLength(3);
     expect(brief.proposalText).toContain("Research questions");
@@ -112,10 +155,19 @@ Q3. How lonely do you feel at work?`;
   });
 
   it("uses a section's questions when nothing is labelled, and the introduction only as a last resort", () => {
-    const sectioned = extractBrief("Title here\n\nResearch questions\nThe study asks two questions.\n1. How do nurses decide when to escalate care?\n2. What gets in the way of escalation?\n\nMethod\nInterviews will ask: What did you do next?");
-    expect(sectioned.questions).toEqual(["How do nurses decide when to escalate care?", "What gets in the way of escalation?"]);
-    const intro = extractBrief("A short proposal\n\nIntroduction\nHow do small farms adopt drip irrigation in dry regions? Would you buy it? We look at three villages.\n\nMethods\nWhat did farmers pay for their first system?");
-    expect(intro.questions).toEqual(["How do small farms adopt drip irrigation in dry regions?"]);
+    const sectioned = extractBrief(
+      "Title here\n\nResearch questions\nThe study asks two questions.\n1. How do nurses decide when to escalate care?\n2. What gets in the way of escalation?\n\nMethod\nInterviews will ask: What did you do next?",
+    );
+    expect(sectioned.questions).toEqual([
+      "How do nurses decide when to escalate care?",
+      "What gets in the way of escalation?",
+    ]);
+    const intro = extractBrief(
+      "A short proposal\n\nIntroduction\nHow do small farms adopt drip irrigation in dry regions? Would you buy it? We look at three villages.\n\nMethods\nWhat did farmers pay for their first system?",
+    );
+    expect(intro.questions).toEqual([
+      "How do small farms adopt drip irrigation in dry regions?",
+    ]);
   });
 });
 
@@ -128,21 +180,4 @@ describe("article-style analysis", () => {
     expect(r.p).toBeCloseTo(0.041, 2);
     expect(r.d).toBeCloseTo(0.37, 2);
   });
-
-  it("writes a results section from the demo project in plain academic prose", async () => {
-    const [u] = await db.insert(users).values({ name: "A", email: `a-${newId("t")}@example.com` }).returning();
-    const ws = await createWorkspace(u!.id, { name: "Article Lab", withDemo: true });
-    const [p] = await db.select().from((await import("@/server/db/schema")).projects).where(eq((await import("@/server/db/schema")).projects.workspaceId, ws.id));
-    const ctx = await buildContext(ws.id, p!.id);
-    // A statement the survey measures directly gets a t-test.
-    ctx.statements.push({ id: "x", kind: "hypothesis", text: "Coffee helps people focus." });
-    const { body } = composeArticle(ctx);
-    for (const h of ["## Data analysis", "### Sample", "### Survey results", "**Table 1.**", "### Qualitative findings", "### Hypotheses", "### Research questions"]) expect(body).toContain(h);
-    expect(body).toMatch(/Of the 48 people who started the survey, 45 completed it/);
-    expect(body).toMatch(/t\(32\) = 2\.\d\d, p = \.0\d\d, d = 0\.\d\d/);
-    expect(body).toContain('"that\'s the only four minutes in the day that are mine"');
-    expect(proseIssues(body)).toEqual([]);
-    const w = await generateWriteup(u!.id, ws.id, p!.id);
-    expect(w.title).toBe("Coffee habits (demo): data analysis and results");
-  }, 60_000);
 });

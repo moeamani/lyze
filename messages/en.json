@@ -1,6 +1,6 @@
 {
   "meta": {
-    "description": "Collect and make sense of research data — surveys, interviews and analysis in one calm place."
+    "description": "Collect research data with surveys, interviews and usability observations."
   },
   "common": {
     "cancel": "Cancel",
@@ -50,7 +50,7 @@
   "landing": {
     "signIn": "Sign in",
     "headline": "Research data, gently organized.",
-    "subhead": "Collect surveys and interviews, then find the story in the numbers and the words — all in one calm, focused place.",
+    "subhead": "Collect research data with surveys, interviews and usability observations.",
     "cta": "Get started — it's free",
     "features": {
       "collect": {
@@ -365,7 +365,7 @@
     },
     "interview": {
       "name": "Interview",
-      "hint": "Guided conversations, recorded and transcribed."
+      "hint": "Recorded conversations with manually entered or imported transcripts."
     },
     "mixed": {
       "name": "Mixed methods",
@@ -1545,13 +1545,13 @@
     "guideTab": "Guide",
     "upload": {
       "title": "Add the recording",
-      "hint": "Upload an audio or video file, or record right here, and Lyze transcribes it: who spoke, when, and what they said. Or import a transcript you already have.",
+      "hint": "Upload a recording for storage, or import or enter its transcript manually.",
       "choose": "Upload file",
       "record": "Record live",
       "nothingYet": "No recording or transcript yet.",
       "uploading": "Uploading… {percent}%",
       "processing": "Finishing upload…",
-      "done": "Recording uploaded — transcribing now",
+      "done": "Recording uploaded.",
       "failed": "Upload failed. Check your connection and try again.",
       "wrongType": "Choose an audio or video file.",
       "tooLarge": "That file is too large (max {mb} MB)."

@@ -1,8 +1,31 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useActionFeedback } from "@/components/common/use-action-feedback";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import type { Speakers, TranscriptStatus } from "@/lib/interviews/sessions";
+import { formatTimestamp } from "@/lib/interviews/time";
+import { activeSegmentIndex } from "@/lib/interviews/transcript";
+import { cn } from "@/lib/utils";
+import { updateSegmentAction } from "@/server/actions/interviews";
 import {
   AlertCircleIcon,
   ChevronDownIcon,
@@ -14,31 +37,44 @@ import {
   LocateFixedIcon,
   MoreHorizontalIcon,
   PencilIcon,
-  RefreshCwIcon,
   SearchIcon,
   StickyNoteIcon,
   UploadCloudIcon,
   UsersIcon,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { useActionFeedback } from "@/components/common/use-action-feedback";
-import { retranscribeAction, updateSegmentAction } from "@/server/actions/interviews";
-import { activeSegmentIndex } from "@/lib/interviews/transcript";
-import { formatTimestamp } from "@/lib/interviews/time";
-import type { Speakers, TranscriptStatus } from "@/lib/interviews/sessions";
-import { cn } from "@/lib/utils";
-import { ImportTranscriptButton, ImportTranscriptDialog, MediaStart, useMediaUpload } from "./media-upload";
+import { useTranslations } from "next-intl";
+import { useRouter } from "next/navigation";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
+import {
+  ImportTranscriptButton,
+  ImportTranscriptDialog,
+  MediaStart,
+  useMediaUpload,
+} from "./media-upload";
 import { NotesPanel, type NoteItem } from "./notes-panel";
 import { SpeakersDialog } from "./speakers-dialog";
 
-type Scope = { workspaceId: string; slug: string; projectId: string; studyId: string };
-export type SegmentItem = { id: string; speaker: string | null; startMs: number | null; endMs: number | null; text: string };
+type Scope = {
+  workspaceId: string;
+  slug: string;
+  projectId: string;
+  studyId: string;
+};
+export type SegmentItem = {
+  id: string;
+  speaker: string | null;
+  startMs: number | null;
+  endMs: number | null;
+  text: string;
+};
 
 export type WorkspaceProps = {
   scope: Scope;
@@ -46,7 +82,12 @@ export type WorkspaceProps = {
   liveHref: string;
   conversation: boolean;
   media: { url: string; mime: string; name: string } | null;
-  transcript: { status: TranscriptStatus; provider: string; error: string | null; speakers: Speakers } | null;
+  transcript: {
+    status: TranscriptStatus;
+    provider: string;
+    error: string | null;
+    speakers: Speakers;
+  } | null;
   segments: SegmentItem[];
   notes: NoteItem[];
   participants: { id: string; code: string }[];
@@ -98,26 +139,39 @@ export function SessionWorkspace(props: WorkspaceProps) {
     if (!media) return;
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
-      if (e.metaKey || e.ctrlKey || e.altKey || target.closest("input, textarea, select, [contenteditable], [role=dialog], [role=menu]")) return;
+      if (
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        target.closest(
+          "input, textarea, select, [contenteditable], [role=dialog], [role=menu]",
+        )
+      )
+        return;
       const el = mediaRef.current;
       if (!el) return;
-      if (e.key === "k" || (e.key === " " && !target.closest("button, a, audio, video"))) {
+      if (
+        e.key === "k" ||
+        (e.key === " " && !target.closest("button, a, audio, video"))
+      ) {
         e.preventDefault();
         if (el.paused) void el.play();
         else el.pause();
-      } else if (e.key === "j") seek(Math.max(0, el.currentTime * 1000 - 5000), !el.paused);
+      } else if (e.key === "j")
+        seek(Math.max(0, el.currentTime * 1000 - 5000), !el.paused);
       else if (e.key === "l") seek(el.currentTime * 1000 + 5000, !el.paused);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [media, seek]);
 
-  const hasTranscript = !!transcript && transcript.status === "ready" && segments.length > 0;
+  const hasTranscript =
+    !!transcript && transcript.status === "ready" && segments.length > 0;
   const showStart = props.conversation && !media && !transcript;
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-      <div className="grid grid-cols-1 min-w-0 content-start gap-4">
+      <div className="grid min-w-0 grid-cols-1 content-start gap-4">
         {media && (
           <div className="sticky top-[calc(var(--header-height)+0.5rem)] z-10 grid gap-2 rounded-2xl border bg-card/95 p-3 shadow-soft backdrop-blur md:top-4">
             {media.mime.startsWith("video/") ? (
@@ -127,7 +181,9 @@ export function SessionWorkspace(props: WorkspaceProps) {
                 controls
                 preload="metadata"
                 className="max-h-72 w-full rounded-xl bg-black"
-                onTimeUpdate={(e) => setTimeMs(e.currentTarget.currentTime * 1000)}
+                onTimeUpdate={(e) =>
+                  setTimeMs(e.currentTarget.currentTime * 1000)
+                }
                 onSeeked={(e) => setTimeMs(e.currentTarget.currentTime * 1000)}
               />
             ) : (
@@ -138,7 +194,9 @@ export function SessionWorkspace(props: WorkspaceProps) {
                 preload="metadata"
                 className="w-full"
                 aria-label={t("player")}
-                onTimeUpdate={(e) => setTimeMs(e.currentTarget.currentTime * 1000)}
+                onTimeUpdate={(e) =>
+                  setTimeMs(e.currentTarget.currentTime * 1000)
+                }
                 onSeeked={(e) => setTimeMs(e.currentTarget.currentTime * 1000)}
               />
             )}
@@ -155,7 +213,11 @@ export function SessionWorkspace(props: WorkspaceProps) {
                   if (mediaRef.current) mediaRef.current.playbackRate = r;
                 }}
               >
-                <SelectTrigger size="sm" className="ms-auto h-8 w-24" aria-label={t("speed")}>
+                <SelectTrigger
+                  size="sm"
+                  className="ms-auto h-8 w-24"
+                  aria-label={t("speed")}
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -173,11 +235,25 @@ export function SessionWorkspace(props: WorkspaceProps) {
 
         {props.editor}
 
-        {showStart && <MediaStart scope={scope} sessionId={sessionId} liveHref={props.liveHref} canEdit={canEdit} />}
+        {showStart && (
+          <MediaStart
+            scope={scope}
+            sessionId={sessionId}
+            liveHref={props.liveHref}
+            canEdit={canEdit}
+          />
+        )}
 
         {transcript?.status === "processing" && (
-          <div className="flex items-center gap-3 rounded-2xl border bg-card p-4 text-sm shadow-soft" role="status" aria-live="polite">
-            <Loader2Icon className="size-5 animate-spin text-primary" aria-hidden />
+          <div
+            className="flex items-center gap-3 rounded-2xl border bg-card p-4 text-sm shadow-soft"
+            role="status"
+            aria-live="polite"
+          >
+            <Loader2Icon
+              className="size-5 animate-spin text-primary"
+              aria-hidden
+            />
             <div>
               <p className="font-medium">{t("transcribing")}</p>
               <p className="text-muted-foreground">{t("transcribingHint")}</p>
@@ -185,14 +261,22 @@ export function SessionWorkspace(props: WorkspaceProps) {
           </div>
         )}
         {transcript?.status === "failed" && (
-          <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-sm" role="alert">
+          <div
+            className="flex flex-wrap items-center gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-sm"
+            role="alert"
+          >
             <AlertCircleIcon className="size-5 text-destructive" aria-hidden />
             <div className="min-w-0 flex-1">
               <p className="font-medium">{t("failed")}</p>
-              {transcript.error && <p className="text-pretty text-muted-foreground">{transcript.error}</p>}
+              {transcript.error && (
+                <p className="text-pretty text-muted-foreground">
+                  {transcript.error}
+                </p>
+              )}
             </div>
-            {canEdit && media && <RetryButton scope={scope} sessionId={sessionId} />}
-            {canEdit && <ImportTranscriptButton scope={scope} sessionId={sessionId} />}
+            {canEdit && (
+              <ImportTranscriptButton scope={scope} sessionId={sessionId} />
+            )}
           </div>
         )}
 
@@ -210,19 +294,29 @@ export function SessionWorkspace(props: WorkspaceProps) {
             provider={transcript!.provider}
           />
         )}
-        {props.conversation && !media && transcript?.status === "ready" && canEdit && (
-          <p className="text-xs text-muted-foreground">
-            {t("noRecording")} <ReplaceMedia sessionId={sessionId} inline />
-          </p>
-        )}
+        {props.conversation &&
+          !media &&
+          transcript?.status === "ready" &&
+          canEdit && (
+            <p className="text-xs text-muted-foreground">
+              {t("noRecording")} <ReplaceMedia sessionId={sessionId} inline />
+            </p>
+          )}
       </div>
 
-      <aside className="grid grid-cols-1 min-w-0 content-start" aria-label={t("sidebar")}>
+      <aside
+        className="grid min-w-0 grid-cols-1 content-start"
+        aria-label={t("sidebar")}
+      >
         <Tabs defaultValue="notes">
           <TabsList className="w-full">
             <TabsTrigger value="notes">
               {t("notesTab")}
-              {notes.length > 0 && <span className="text-xs text-muted-foreground tabular-nums">{notes.length}</span>}
+              {notes.length > 0 && (
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {notes.length}
+                </span>
+              )}
             </TabsTrigger>
             <TabsTrigger value="details">{t("detailsTab")}</TabsTrigger>
             <TabsTrigger value="guide">{t("guideTab")}</TabsTrigger>
@@ -232,7 +326,13 @@ export function SessionWorkspace(props: WorkspaceProps) {
               scope={scope}
               sessionId={sessionId}
               notes={notes}
-              onAdded={(n) => setNotes((prev) => [...prev, n].sort((a, b) => (a.atMs ?? Infinity) - (b.atMs ?? Infinity)))}
+              onAdded={(n) =>
+                setNotes((prev) =>
+                  [...prev, n].sort(
+                    (a, b) => (a.atMs ?? Infinity) - (b.atMs ?? Infinity),
+                  ),
+                )
+              }
               timeMs={media ? timeMs : null}
               seek={media ? seek : null}
               canAnalyze={props.canAnalyze}
@@ -248,19 +348,13 @@ export function SessionWorkspace(props: WorkspaceProps) {
   );
 }
 
-function RetryButton({ scope, sessionId }: { scope: Scope; sessionId: string }) {
-  const t = useTranslations("sessionPage");
-  const feedback = useActionFeedback();
-  const [pending, startTransition] = useTransition();
-  return (
-    <Button variant="outline" size="sm" disabled={pending} onClick={() => startTransition(async () => void feedback(await retranscribeAction(scope, sessionId)))}>
-      {pending ? <Loader2Icon className="animate-spin" /> : <RefreshCwIcon />}
-      {t("retry")}
-    </Button>
-  );
-}
-
-function ReplaceMedia({ sessionId, inline }: { sessionId: string; inline?: boolean }) {
+function ReplaceMedia({
+  sessionId,
+  inline,
+}: {
+  sessionId: string;
+  inline?: boolean;
+}) {
   const t = useTranslations("sessionPage");
   const { upload, progress } = useMediaUpload(sessionId);
   const input = useRef<HTMLInputElement>(null);
@@ -272,11 +366,20 @@ function ReplaceMedia({ sessionId, inline }: { sessionId: string; inline?: boole
           {t("upload.uploading", { percent: Math.round(progress * 100) })}
         </span>
       ) : inline ? (
-        <button type="button" className="font-medium text-primary hover:underline" onClick={() => input.current?.click()}>
+        <button
+          type="button"
+          className="font-medium text-primary hover:underline"
+          onClick={() => input.current?.click()}
+        >
           {t("addRecording")}
         </button>
       ) : (
-        <Button variant="ghost" size="sm" className="h-8" onClick={() => input.current?.click()}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-8"
+          onClick={() => input.current?.click()}
+        >
           <UploadCloudIcon />
           {t("replace")}
         </Button>
@@ -340,21 +443,41 @@ function TranscriptView({
 
   const active = timeMs === null ? -1 : activeSegmentIndex(segments, timeMs);
   const q = query.trim().toLowerCase();
-  const matches = useMemo(() => (q ? segments.map((s, i) => (s.text.toLowerCase().includes(q) ? i : -1)).filter((i) => i >= 0) : []), [segments, q]);
-  const current = matches.length ? matches[Math.min(hit, matches.length - 1)]! : -1;
+  const matches = useMemo(
+    () =>
+      q
+        ? segments
+            .map((s, i) => (s.text.toLowerCase().includes(q) ? i : -1))
+            .filter((i) => i >= 0)
+        : [],
+    [segments, q],
+  );
+  const current = matches.length
+    ? matches[Math.min(hit, matches.length - 1)]!
+    : -1;
 
   // Keep the playing segment in view while following playback.
   useEffect(() => {
     if (!follow || active < 0 || editing) return;
-    const el = listRef.current?.querySelector<HTMLElement>(`[data-index="${active}"]`);
+    const el = listRef.current?.querySelector<HTMLElement>(
+      `[data-index="${active}"]`,
+    );
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    if (rect.top < 140 || rect.bottom > window.innerHeight - 80) el.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    if (rect.top < 140 || rect.bottom > window.innerHeight - 80)
+      el.scrollIntoView({
+        block: "center",
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "auto"
+          : "smooth",
+      });
   }, [active, follow, editing]);
 
   useEffect(() => {
     if (current < 0) return;
-    listRef.current?.querySelector<HTMLElement>(`[data-index="${current}"]`)?.scrollIntoView({ block: "center" });
+    listRef.current
+      ?.querySelector<HTMLElement>(`[data-index="${current}"]`)
+      ?.scrollIntoView({ block: "center" });
   }, [current]);
 
   // Notes with a time are shown inline, after the segment they fall in.
@@ -368,12 +491,21 @@ function TranscriptView({
     return map;
   }, [notes, segments]);
 
-  const step = (d: number) => setHit((h) => (matches.length ? (h + d + matches.length) % matches.length : 0));
+  const step = (d: number) =>
+    setHit((h) =>
+      matches.length ? (h + d + matches.length) % matches.length : 0,
+    );
 
   return (
-    <section aria-labelledby="transcript-title" className="grid grid-cols-1 gap-3">
+    <section
+      aria-labelledby="transcript-title"
+      className="grid grid-cols-1 gap-3"
+    >
       <div className="flex flex-wrap items-center gap-2">
-        <h2 id="transcript-title" className="me-auto flex items-center gap-2 text-base font-semibold">
+        <h2
+          id="transcript-title"
+          className="me-auto flex items-center gap-2 text-base font-semibold"
+        >
           {t("title")}
           {provider === "mock" && (
             <Badge variant="outline" title={t("mockHint")}>
@@ -382,7 +514,10 @@ function TranscriptView({
           )}
         </h2>
         <div className="relative">
-          <SearchIcon className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <SearchIcon
+            className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden
+          />
           <Input
             type="search"
             value={query}
@@ -402,18 +537,43 @@ function TranscriptView({
           />
         </div>
         {q && (
-          <span className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums" aria-live="polite">
-            {matches.length ? t("matchOf", { n: Math.min(hit, matches.length - 1) + 1, total: matches.length }) : t("noMatch")}
-            <Button variant="ghost" size="icon-sm" aria-label={t("prevMatch")} onClick={() => step(-1)} disabled={!matches.length}>
+          <span
+            className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums"
+            aria-live="polite"
+          >
+            {matches.length
+              ? t("matchOf", {
+                  n: Math.min(hit, matches.length - 1) + 1,
+                  total: matches.length,
+                })
+              : t("noMatch")}
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t("prevMatch")}
+              onClick={() => step(-1)}
+              disabled={!matches.length}
+            >
               <ChevronUpIcon />
             </Button>
-            <Button variant="ghost" size="icon-sm" aria-label={t("nextMatch")} onClick={() => step(1)} disabled={!matches.length}>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t("nextMatch")}
+              onClick={() => step(1)}
+              disabled={!matches.length}
+            >
               <ChevronDownIcon />
             </Button>
           </span>
         )}
         {seek && (
-          <Button variant={follow ? "soft" : "ghost"} size="sm" aria-pressed={follow} onClick={() => setFollow((f) => !f)}>
+          <Button
+            variant={follow ? "soft" : "ghost"}
+            size="sm"
+            aria-pressed={follow}
+            onClick={() => setFollow((f) => !f)}
+          >
             <LocateFixedIcon />
             {t("follow")}
           </Button>
@@ -431,10 +591,15 @@ function TranscriptView({
                 {t("speakers")}
               </DropdownMenuItem>
             )}
-            <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{t("download")}</DropdownMenuLabel>
+            <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+              {t("download")}
+            </DropdownMenuLabel>
             {(["txt", "vtt", "srt"] as const).map((f) => (
               <DropdownMenuItem key={f} asChild>
-                <a href={`/api/sessions/${sessionId}/transcript?format=${f}`} download>
+                <a
+                  href={`/api/sessions/${sessionId}/transcript?format=${f}`}
+                  download
+                >
                   <DownloadIcon />
                   {t(`format_${f}`)}
                 </a>
@@ -457,15 +622,27 @@ function TranscriptView({
         {Object.entries(speakers)
           .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
           .map(([key, s]) => (
-            <span key={key} className="inline-flex items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs">
-              <span className="size-2 rounded-full" style={{ background: speakerColor(key, speakers) }} aria-hidden />
+            <span
+              key={key}
+              className="inline-flex items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs"
+            >
+              <span
+                className="size-2 rounded-full"
+                style={{ background: speakerColor(key, speakers) }}
+                aria-hidden
+              />
               <span className="font-medium">{s.name}</span>
-              <span className="text-muted-foreground">{t(`role_${s.role}`)}</span>
+              <span className="text-muted-foreground">
+                {t(`role_${s.role}`)}
+              </span>
             </span>
           ))}
       </div>
 
-      <ol ref={listRef} className="grid grid-cols-1 gap-1 rounded-2xl border bg-card p-2 shadow-soft sm:p-3">
+      <ol
+        ref={listRef}
+        className="grid grid-cols-1 gap-1 rounded-2xl border bg-card p-2 shadow-soft sm:p-3"
+      >
         {segments.map((s, i) => {
           const speaker = s.speaker ? speakers[s.speaker] : undefined;
           const isActive = i === active;
@@ -488,23 +665,39 @@ function TranscriptView({
                         type="button"
                         onClick={() => seek(s.startMs!)}
                         className="rounded-md px-1 text-xs text-muted-foreground tabular-nums outline-none hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/40"
-                        aria-label={t("playFrom", { time: formatTimestamp(s.startMs) })}
+                        aria-label={t("playFrom", {
+                          time: formatTimestamp(s.startMs),
+                        })}
                       >
                         {formatTimestamp(s.startMs)}
                       </button>
                     ) : (
-                      <span className="px-1 text-xs text-muted-foreground tabular-nums">{formatTimestamp(s.startMs)}</span>
+                      <span className="px-1 text-xs text-muted-foreground tabular-nums">
+                        {formatTimestamp(s.startMs)}
+                      </span>
                     ))}
                 </div>
-                <div className="grid grid-cols-1 min-w-0 gap-0.5">
+                <div className="grid min-w-0 grid-cols-1 gap-0.5">
                   {showSpeaker && (
                     <p className="flex items-center gap-1.5 text-xs font-medium">
-                      <span className="size-2 rounded-full" style={{ background: speakerColor(s.speaker, speakers) }} aria-hidden />
+                      <span
+                        className="size-2 rounded-full"
+                        style={{
+                          background: speakerColor(s.speaker, speakers),
+                        }}
+                        aria-hidden
+                      />
                       {speaker?.name ?? t("unknownSpeaker")}
                     </p>
                   )}
                   {editing === s.id ? (
-                    <SegmentEditor scope={scope} sessionId={sessionId} segment={s} speakers={speakers} onDone={() => setEditing(null)} />
+                    <SegmentEditor
+                      scope={scope}
+                      sessionId={sessionId}
+                      segment={s}
+                      speakers={speakers}
+                      onDone={() => setEditing(null)}
+                    />
                   ) : (
                     <p className="text-[0.95rem] leading-relaxed text-pretty">
                       <Highlight text={s.text} query={q} />
@@ -524,11 +717,22 @@ function TranscriptView({
                 )}
               </li>
               {notesAfter.get(i)?.map((n) => (
-                <li key={n.id} className="ms-[4.25rem] flex items-start gap-2 rounded-lg border border-dashed bg-muted/40 px-2.5 py-1.5 text-xs">
-                  <StickyNoteIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                <li
+                  key={n.id}
+                  className="ms-[4.25rem] flex items-start gap-2 rounded-lg border border-dashed bg-muted/40 px-2.5 py-1.5 text-xs"
+                >
+                  <StickyNoteIcon
+                    className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
+                    aria-hidden
+                  />
                   <span>
-                    <span className="text-muted-foreground tabular-nums">{formatTimestamp(n.atMs!)}</span>
-                    {n.tag && <span className="ms-1.5 font-medium">#{n.tag}</span>} {n.text}
+                    <span className="text-muted-foreground tabular-nums">
+                      {formatTimestamp(n.atMs!)}
+                    </span>
+                    {n.tag && (
+                      <span className="ms-1.5 font-medium">#{n.tag}</span>
+                    )}{" "}
+                    {n.text}
                   </span>
                 </li>
               ))}
@@ -536,8 +740,24 @@ function TranscriptView({
           );
         })}
       </ol>
-      {canEdit && <ImportTranscriptDialog scope={scope} sessionId={sessionId} open={importOpen} onOpenChange={setImportOpen} />}
-      {speakersOpen && <SpeakersDialog scope={scope} sessionId={sessionId} speakers={speakers} participants={participants} open={speakersOpen} onOpenChange={setSpeakersOpen} />}
+      {canEdit && (
+        <ImportTranscriptDialog
+          scope={scope}
+          sessionId={sessionId}
+          open={importOpen}
+          onOpenChange={setImportOpen}
+        />
+      )}
+      {speakersOpen && (
+        <SpeakersDialog
+          scope={scope}
+          sessionId={sessionId}
+          speakers={speakers}
+          participants={participants}
+          open={speakersOpen}
+          onOpenChange={setSpeakersOpen}
+        />
+      )}
     </section>
   );
 }
@@ -548,14 +768,31 @@ function Highlight({ text, query }: { text: string; query: string }) {
   const lower = text.toLowerCase();
   let at = 0;
   for (let i = lower.indexOf(query); i >= 0; i = lower.indexOf(query, at)) {
-    parts.push(text.slice(at, i), <mark key={i} className="rounded-sm bg-warning/40 text-foreground">{text.slice(i, i + query.length)}</mark>);
+    parts.push(
+      text.slice(at, i),
+      <mark key={i} className="rounded-sm bg-warning/40 text-foreground">
+        {text.slice(i, i + query.length)}
+      </mark>,
+    );
     at = i + query.length;
   }
   parts.push(text.slice(at));
   return <>{parts}</>;
 }
 
-function SegmentEditor({ scope, sessionId, segment, speakers, onDone }: { scope: Scope; sessionId: string; segment: SegmentItem; speakers: Speakers; onDone: () => void }) {
+function SegmentEditor({
+  scope,
+  sessionId,
+  segment,
+  speakers,
+  onDone,
+}: {
+  scope: Scope;
+  sessionId: string;
+  segment: SegmentItem;
+  speakers: Speakers;
+  onDone: () => void;
+}) {
   const t = useTranslations("sessionPage.transcript");
   const tc = useTranslations("common");
   const feedback = useActionFeedback();
@@ -564,7 +801,15 @@ function SegmentEditor({ scope, sessionId, segment, speakers, onDone }: { scope:
   const [pending, startTransition] = useTransition();
   const save = () =>
     startTransition(async () => {
-      if (feedback(await updateSegmentAction(scope, sessionId, segment.id, { text, speaker: speaker === "none" ? null : speaker }))) onDone();
+      if (
+        feedback(
+          await updateSegmentAction(scope, sessionId, segment.id, {
+            text,
+            speaker: speaker === "none" ? null : speaker,
+          }),
+        )
+      )
+        onDone();
     });
   return (
     <div className="grid grid-cols-1 gap-2 py-1">
