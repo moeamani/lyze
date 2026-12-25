@@ -27,7 +27,7 @@ test("sets up the thesis collection and publishes a survey with consent screenin
   await respondent.goto(publicLink);
   await expect(respondent.getByText(/I have read the information above/)).toBeVisible();
   await respondent.getByText("No", { exact: true }).click();
-  await respondent.getByRole("button", { name: "Next", exact: true }).click();
+  await respondent.getByRole("button", { name: "Submit", exact: true }).click();
   await expect(respondent.getByText(/declined participation/)).toBeVisible();
   await context.close();
   const blocked = await page.request.get(`${project}/coding`);
