@@ -1,6 +1,6 @@
 # Lyze
 
-Research data collection with surveys, interview guides, participant consent, session recordings, manual transcripts and CSV imports. Generation, synthetic participant data, AI assistance and automatic transcription are unavailable. Existing research records are preserved.
+Research data collection with surveys, interview guides, participant consent, session recordings, manual transcripts and CSV imports. AI assistance and automatic transcription are unavailable. An optional, explicitly labeled synthetic thesis fixture is available for demonstration only. Existing research records are preserved.
 
 ## Run locally
 
@@ -26,7 +26,13 @@ Setup is atomic and repeat clicks open the existing project. It starts with zero
 
 Use each survey's builder to review and publish, then its Share tab to obtain a real participant link. Interview guides and transcripts remain editable. Uploading a recording stores the file and preserves any existing transcript. Enter or import the transcript yourself.
 
-## Vercel
+## Optional synthetic demonstration
+
+Projects also offers a separate **Synthetic demonstration dataset** fixture requested for testing. It contains 172 simulated teacher surveys, 253 simulated learner surveys, 24 short invented interview illustrations and 24 simulated observation sheets. It omits TTQ. Survey counts, female and institution counts, follow-up willingness counts and selected marginal means/SDs use thesis Tables 4.1 and 4.4 as targets. Individual responses, consent choices, dates, conversations and observations are invented. The full original dataset, correlations, reliability and inferential results are not reconstructed.
+
+Every record contains a synthetic origin label that travels with exports. Studies are marked Demo, named SYNTHETIC and closed to public collection. A provenance panel shows the simulated date window and achieved statistics. This fixture never populates the real thesis collection project, and generated responses are excluded from the real-response dashboard total. The date window is the three calendar months ending on the setup date; those dates are explicitly simulated, not collection evidence.
+
+## Deployment configuration
 
 The connected repository deployment uses `npm run build`. Configure:
 

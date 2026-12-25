@@ -6,7 +6,11 @@ import { NewProjectButton } from "@/components/projects/new-project-button";
 import { ProjectBoard } from "@/components/projects/project-board";
 import { Button } from "@/components/ui/button";
 import { can } from "@/lib/permissions";
-import { installThesisAction } from "@/server/actions/thesis";
+import {
+  installThesisAction,
+  installSyntheticThesisAction,
+} from "@/server/actions/thesis";
+import { SYNTHETIC_TITLE } from "@/lib/thesis-synthetic";
 import { getWorkspaceContext } from "@/server/queries/workspace";
 import { listGroups, listProjects } from "@/server/services/projects";
 import { ArchiveIcon } from "lucide-react";
@@ -35,6 +39,9 @@ export default async function ProjectsPage({
   const scope = { workspaceId: workspace.id, slug: workspace.slug };
   const canEdit = can(role, "content:edit");
   const thesis = projects.find((project) => project.name === THESIS_TITLE);
+  const synthetic = projects.find(
+    (project) => project.name === SYNTHETIC_TITLE,
+  );
 
   return (
     <PageContainer>
@@ -66,6 +73,32 @@ export default async function ProjectsPage({
         </form>
       )}
 
+      {canEdit && !archived && (
+        <form
+          action={installSyntheticThesisAction.bind(null, scope)}
+          className="space-y-3 rounded-xl border border-amber-500/40 bg-card p-5"
+        >
+          <h2 className="font-semibold">Synthetic demonstration dataset</h2>
+          <p className="text-sm text-muted-foreground">
+            A separate, clearly labeled simulation: 425 surveys, 24 short
+            illustrative interviews and 24 usability observation sheets. Dates
+            are simulated across the latest three months. Individual responses
+            are invented; the original dataset cannot be reconstructed from the
+            thesis. TTQ excluded. Closed to public collection.
+          </p>
+          {synthetic ? (
+            <Button asChild variant="outline">
+              <Link href={`/w/${ws}/p/${synthetic.id}`}>
+                Open synthetic demonstration
+              </Link>
+            </Button>
+          ) : (
+            <Button type="submit" variant="outline">
+              Set up synthetic demonstration
+            </Button>
+          )}
+        </form>
+      )}
       <SegmentedNav
         label={t("views")}
         items={[

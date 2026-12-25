@@ -159,7 +159,7 @@ export async function workspaceCounts(workspaceId: string) {
     db.$count(studies, eq(studies.workspaceId, workspaceId)),
     db.$count(studies, and(eq(studies.workspaceId, workspaceId), eq(studies.status, "live"))),
     db.$count(memberships, eq(memberships.workspaceId, workspaceId)),
-    db.$count(responses, and(eq(responses.workspaceId, workspaceId), eq(responses.status, "complete"))),
+    db.$count(responses, and(eq(responses.workspaceId, workspaceId), eq(responses.status, "complete"), ne(responses.source, "generated"))),
   ]);
   return { projects: projectCount, studies: studyCount, liveStudies, members, responses: completed };
 }
