@@ -46,8 +46,7 @@ function save(name: string, text: string) {
 }
 
 /**
- * The three ways to get anything into Lyze: generate it (from the brief, or as test data), upload a
- * CSV (with an example file to start from), or enter it by hand. Used for questionnaires, guides,
+ * Upload a CSV (with an example file to start from), or enter data by hand. Used for questionnaires, guides,
  * responses, participants, codebooks and transcripts.
  */
 export function CreateOptions({
@@ -70,10 +69,10 @@ export function CreateOptions({
   const feedback = useActionFeedback();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [busy, setBusy] = useState<"generate" | "upload" | null>(null);
+  const [busy, setBusy] = useState<"upload" | null>(null);
   const file = useRef<HTMLInputElement>(null);
 
-  const run = (which: "generate" | "upload", fn: () => Promise<boolean>) => {
+  const run = (which: "upload", fn: () => Promise<boolean>) => {
     setBusy(which);
     startTransition(async () => {
       if (await fn()) router.refresh();

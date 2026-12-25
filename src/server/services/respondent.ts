@@ -1,20 +1,45 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/server/db";
-import { answers as answersTable, files, formInvites, forms, participants, responses, studies, type ResponseStatus } from "@/server/db/schema";
+import {
+  answers as answersTable,
+  files,
+  formInvites,
+  forms,
+  participants,
+  responses,
+  studies,
+  type ResponseStatus,
+} from "@/server/db/schema";
 import { newId, newToken } from "@/lib/ids";
-import { answerColumns, validateAnswer, type Answers, type AnswerValue } from "@/lib/forms/answers";
+import {
+  answerColumns,
+  validateAnswer,
+  type Answers,
+  type AnswerValue,
+} from "@/lib/forms/answers";
 import { validateSubmission } from "@/lib/forms/logic";
 import { matchingQuotas } from "@/lib/forms/quotas";
 import { findQuestion, type FormDoc } from "@/lib/forms/schema";
 import { storage, storageFor } from "@/server/storage";
-import { claimUpload, discardUpload, type UploadTarget } from "@/server/storage/direct";
+import {
+  claimUpload,
+  discardUpload,
+  type UploadTarget,
+} from "@/server/storage/direct";
 import { getPublishedDoc } from "./forms";
 import { requireWorkspace } from "./access";
 import { dispatchWebhooks } from "./api";
 import { membersWithRoles, notify, studyLink } from "./notifications";
 
 /** Respondent-facing failures. Codes are i18n keys in the `respondent` namespace. */
-export type RespondentErrorCode = "notFound" | "closed" | "alreadyResponded" | "inviteRequired" | "invalid" | "tooLarge" | "fileType";
+export type RespondentErrorCode =
+  | "notFound"
+  | "closed"
+  | "alreadyResponded"
+  | "inviteRequired"
+  | "invalid"
+  | "tooLarge"
+  | "fileType";
 
 export class RespondentError extends Error {
   constructor(
@@ -36,7 +61,9 @@ export type PublicForm = {
 };
 
 /** The currently published form behind a public link, or null. */
-export async function getPublicForm(publicId: string): Promise<PublicForm | null> {
+export async function getPublicForm(
+  publicId: string,
+): Promise<PublicForm | null> {
   const [row] = await db
     .select({ form: forms, studyStatus: studies.status })
     .from(forms)
@@ -64,15 +91,30 @@ async function requireOpenForm(publicId: string) {
   return form;
 }
 
-type ResumeState = { token: string; answers: Answers; pageId: string | null; version: number; doc: FormDoc };
+type ResumeState = {
+  token: string;
+  answers: Answers;
+  pageId: string | null;
+  version: number;
+  doc: FormDoc;
+};
 
 async function loadAnswers(responseId: string): Promise<Answers> {
-  const rows = await db.select().from(answersTable).where(eq(answersTable.responseId, responseId));
+  const rows = await db
+    .select()
+    .from(answersTable)
+    .where(eq(answersTable.responseId, responseId));
   return Object.fromEntries(rows.map((r) => [r.questionId, r.value]));
 }
 
-async function resumeState(response: typeof responses.$inferSelect, current: PublicForm): Promise<ResumeState> {
-  const doc = response.formVersion === current.version ? current.doc : await getPublishedDoc(current.formId, response.formVersion);
+async function resumeState(
+  response: typeof responses.$inferSelect,
+  current: PublicForm,
+): Promise<ResumeState> {
+  const doc =
+    response.formVersion === current.version
+      ? current.doc
+      : await getPublishedDoc(current.formId, response.formVersion);
   return {
     token: response.resumeToken,
     answers: await loadAnswers(response.id),
@@ -97,11 +139,21 @@ async function canEnterManually(userId: string, workspaceId: string) {
 
 export async function startResponse(
   publicId: string,
-  input: { deviceId?: string; inviteToken?: string; locale?: string; userAgent?: string; referrer?: string; embed?: boolean; enteredBy?: string },
+  input: {
+    deviceId?: string;
+    inviteToken?: string;
+    locale?: string;
+    userAgent?: string;
+    referrer?: string;
+    embed?: boolean;
+    enteredBy?: string;
+  },
 ): Promise<ResumeState> {
   const form = await requireOpenForm(publicId);
   // A researcher typing in a paper questionnaire: every entry is a new response, whatever the form's limits.
-  const manual = input.enteredBy ? await canEnterManually(input.enteredBy, form.workspaceId) : false;
+  const manual = input.enteredBy
+    ? await canEnterManually(input.enteredBy, form.workspaceId)
+    : false;
   const mode = manual ? "none" : form.doc.settings.oneResponse;
 
   let inviteId: string | null = null;
@@ -109,11 +161,17 @@ export async function startResponse(
     const [invite] = await db
       .select()
       .from(formInvites)
-      .where(and(eq(formInvites.formId, form.formId), eq(formInvites.token, input.inviteToken)))
+      .where(
+        and(
+          eq(formInvites.formId, form.formId),
+          eq(formInvites.token, input.inviteToken),
+        ),
+      )
       .limit(1);
     if (invite) inviteId = invite.id;
   }
-  if (mode === "invite" && !inviteId) throw new RespondentError("inviteRequired");
+  if (mode === "invite" && !inviteId)
+    throw new RespondentError("inviteRequired");
 
   const existingWhere =
     mode === "invite" && inviteId
@@ -127,7 +185,8 @@ export async function startResponse(
       .from(responses)
       .where(and(eq(responses.formId, form.formId), existingWhere))
       .orderBy(sql`${responses.startedAt} desc`);
-    if (previous.some((r) => r.status !== "partial")) throw new RespondentError("alreadyResponded");
+    if (previous.some((r) => r.status !== "partial"))
+      throw new RespondentError("alreadyResponded");
     if (previous[0]) return resumeState(previous[0], form);
   }
 
@@ -150,7 +209,13 @@ export async function startResponse(
       },
     })
     .returning();
-  return { token: created!.resumeToken, answers: {}, pageId: null, version: form.version, doc: form.doc };
+  return {
+    token: created!.resumeToken,
+    answers: {},
+    pageId: null,
+    version: form.version,
+    doc: form.doc,
+  };
 }
 
 async function requirePartial(publicId: string, token: string) {
@@ -161,17 +226,23 @@ async function requirePartial(publicId: string, token: string) {
     .where(eq(responses.resumeToken, token))
     .limit(1);
   if (!row || row.publicId !== publicId) throw new RespondentError("notFound");
-  if (row.response.status !== "partial") throw new RespondentError("alreadyResponded");
+  if (row.response.status !== "partial")
+    throw new RespondentError("alreadyResponded");
   return row.response;
 }
 
-export async function resumeResponse(publicId: string, token: string): Promise<ResumeState> {
+export async function resumeResponse(
+  publicId: string,
+  token: string,
+): Promise<ResumeState> {
   const form = await requireOpenForm(publicId);
   const response = await requirePartial(publicId, token);
   return resumeState(response, form);
 }
 
-async function docFor(response: typeof responses.$inferSelect): Promise<FormDoc> {
+async function docFor(
+  response: typeof responses.$inferSelect,
+): Promise<FormDoc> {
   const doc = await getPublishedDoc(response.formId, response.formVersion);
   if (!doc) throw new RespondentError("notFound");
   return doc;
@@ -184,11 +255,22 @@ async function writeAnswers(
   values: Answers,
   replaceAll: boolean,
 ) {
-  if (replaceAll) await tx.delete(answersTable).where(eq(answersTable.responseId, responseId));
+  if (replaceAll)
+    await tx
+      .delete(answersTable)
+      .where(eq(answersTable.responseId, responseId));
   const rows = Object.entries(values).flatMap(([questionId, value]) => {
     const question = findQuestion(doc, questionId);
     if (!question || value === undefined) return [];
-    return [{ id: newId("ans"), responseId, questionId, value, ...answerColumns(question, value) }];
+    return [
+      {
+        id: newId("ans"),
+        responseId,
+        questionId,
+        value,
+        ...answerColumns(question, value),
+      },
+    ];
   });
   if (!rows.length) return;
   await tx
@@ -228,17 +310,31 @@ export async function saveProgress(
       continue;
     }
     const result = validateAnswer(question, value, false);
-    if (result.ok && result.value !== undefined) keep[questionId] = result.value;
+    if (result.ok && result.value !== undefined)
+      keep[questionId] = result.value;
     else if (result.ok) clear.push(questionId);
   }
 
   await db.transaction(async (tx) => {
     await writeAnswers(tx, response.id, doc, keep, false);
     if (clear.length) {
-      await tx.delete(answersTable).where(and(eq(answersTable.responseId, response.id), inArray(answersTable.questionId, clear)));
+      await tx
+        .delete(answersTable)
+        .where(
+          and(
+            eq(answersTable.responseId, response.id),
+            inArray(answersTable.questionId, clear),
+          ),
+        );
     }
-    const pageId = input.pageId && doc.pages.some((p) => p.id === input.pageId) ? input.pageId : response.currentPageId;
-    await tx.update(responses).set({ currentPageId: pageId }).where(eq(responses.id, response.id));
+    const pageId =
+      input.pageId && doc.pages.some((p) => p.id === input.pageId)
+        ? input.pageId
+        : response.currentPageId;
+    await tx
+      .update(responses)
+      .set({ currentPageId: pageId })
+      .where(eq(responses.id, response.id));
   });
 }
 
@@ -256,15 +352,21 @@ export async function submitResponse(
 
   const quotaIds = matchingQuotas(doc, result.answers);
   let status: ResponseStatus = result.screenOut ? "screened_out" : "complete";
-  let message: string | undefined;
+  let message: string | undefined = result.message;
 
   let orphanedKeys: { key: string; storage: string }[] = [];
   await db.transaction(async (tx) => {
     if (status === "complete") {
-      for (const quota of doc.settings.quotas.filter((q) => quotaIds.includes(q.id))) {
+      for (const quota of doc.settings.quotas.filter((q) =>
+        quotaIds.includes(q.id),
+      )) {
         const filled = await tx.$count(
           responses,
-          and(eq(responses.formId, response.formId), eq(responses.status, "complete"), sql`${quota.id} = any(${responses.quotaIds})`),
+          and(
+            eq(responses.formId, response.formId),
+            eq(responses.status, "complete"),
+            sql`${quota.id} = any(${responses.quotaIds})`,
+          ),
         );
         if (filled >= quota.limit) {
           status = "over_quota";
@@ -281,27 +383,58 @@ export async function submitResponse(
         status,
         quotaIds: status === "complete" ? quotaIds : [],
         submittedAt,
-        durationMs: Math.max(0, submittedAt.getTime() - response.startedAt.getTime()),
+        durationMs: Math.max(
+          0,
+          submittedAt.getTime() - response.startedAt.getTime(),
+        ),
       })
       .where(eq(responses.id, response.id));
     // Files uploaded for questions that ended up unanswered/hidden are no longer needed.
     const kept = new Set(
-      Object.values(result.answers).flatMap((v) => (v && typeof v === "object" && "fileIds" in v ? (v.fileIds as string[]) : [])),
+      Object.values(result.answers).flatMap((v) =>
+        v && typeof v === "object" && "fileIds" in v
+          ? (v.fileIds as string[])
+          : [],
+      ),
     );
-    const uploaded = await tx.select({ id: files.id, key: files.key, storage: files.storage }).from(files).where(eq(files.responseId, response.id));
+    const uploaded = await tx
+      .select({ id: files.id, key: files.key, storage: files.storage })
+      .from(files)
+      .where(eq(files.responseId, response.id));
     const orphaned = uploaded.filter((f) => !kept.has(f.id));
-    if (orphaned.length) await tx.delete(files).where(inArray(files.id, orphaned.map((f) => f.id)));
+    if (orphaned.length)
+      await tx.delete(files).where(
+        inArray(
+          files.id,
+          orphaned.map((f) => f.id),
+        ),
+      );
     orphanedKeys = orphaned;
   });
-  await Promise.allSettled(orphanedKeys.map((f) => storageFor(f.storage).delete(f.key)));
+  await Promise.allSettled(
+    orphanedKeys.map((f) => storageFor(f.storage).delete(f.key)),
+  );
 
   if (status === "complete") {
     await linkResponseToParticipant(response.id).catch(() => undefined);
     const link = await studyLink(response.studyId);
     if (link) {
-      const people = await membersWithRoles(link.workspaceId, ["owner", "editor"]);
-      await notify(people, { workspaceId: link.workspaceId, kind: "responses", data: { study: link.studyName }, href: `${link.base}/responses`, groupKey: `responses:${response.studyId}` });
-      void dispatchWebhooks(link.workspaceId, "response.submitted", { responseId: response.id, studyId: response.studyId, projectId: link.projectId });
+      const people = await membersWithRoles(link.workspaceId, [
+        "owner",
+        "editor",
+      ]);
+      await notify(people, {
+        workspaceId: link.workspaceId,
+        kind: "responses",
+        data: { study: link.studyName },
+        href: `${link.base}/responses`,
+        groupKey: `responses:${response.studyId}`,
+      });
+      void dispatchWebhooks(link.workspaceId, "response.submitted", {
+        responseId: response.id,
+        studyId: response.studyId,
+        projectId: link.projectId,
+      });
     }
   }
 
@@ -325,9 +458,18 @@ export async function linkResponseToParticipant(responseId: string) {
     .select({ id: participants.id })
     .from(participants)
     .innerJoin(studies, eq(studies.id, participants.studyId))
-    .where(and(eq(studies.projectId, row.projectId), sql`lower(${participants.email}) = ${row.email.toLowerCase()}`))
+    .where(
+      and(
+        eq(studies.projectId, row.projectId),
+        sql`lower(${participants.email}) = ${row.email.toLowerCase()}`,
+      ),
+    )
     .limit(1);
-  if (person) await db.update(responses).set({ participantId: person.id }).where(eq(responses.id, responseId));
+  if (person)
+    await db
+      .update(responses)
+      .set({ participantId: person.id })
+      .where(eq(responses.id, responseId));
 }
 
 const ACCEPT: Record<string, (mime: string) => boolean> = {
@@ -344,23 +486,47 @@ const ACCEPT: Record<string, (mime: string) => boolean> = {
   video: (m) => m.startsWith("video/"),
 };
 
-const BLOCKED_MIME = /^(application\/(x-msdownload|x-sh|x-executable|javascript)|text\/html)/;
+const BLOCKED_MIME =
+  /^(application\/(x-msdownload|x-sh|x-executable|javascript)|text\/html)/;
 const MEDIA_MAX_MB = 100;
 
-async function answerUpload(publicId: string, token: string, questionId: string) {
+async function answerUpload(
+  publicId: string,
+  token: string,
+  questionId: string,
+) {
   await requireOpenForm(publicId);
   const response = await requirePartial(publicId, token);
   const doc = await docFor(response);
   const question = findQuestion(doc, questionId);
-  if (!question || (question.type !== "file_upload" && question.type !== "media")) throw new RespondentError("invalid");
-  const maxMb = question.type === "file_upload" ? question.config.maxSizeMb : MEDIA_MAX_MB;
-  const accept = question.type === "file_upload" ? question.config.accept : question.config.mediaKind;
-  const target: UploadTarget = { prefix: `${response.workspaceId}/responses/${response.id}/`, maxBytes: maxMb * 1024 * 1024 };
-  return { response, target, allows: (mime: string) => !BLOCKED_MIME.test(mime) && ACCEPT[accept]!(mime) };
+  if (
+    !question ||
+    (question.type !== "file_upload" && question.type !== "media")
+  )
+    throw new RespondentError("invalid");
+  const maxMb =
+    question.type === "file_upload" ? question.config.maxSizeMb : MEDIA_MAX_MB;
+  const accept =
+    question.type === "file_upload"
+      ? question.config.accept
+      : question.config.mediaKind;
+  const target: UploadTarget = {
+    prefix: `${response.workspaceId}/responses/${response.id}/`,
+    maxBytes: maxMb * 1024 * 1024,
+  };
+  return {
+    response,
+    target,
+    allows: (mime: string) => !BLOCKED_MIME.test(mime) && ACCEPT[accept]!(mime),
+  };
 }
 
 /** Where a respondent's file for this question may be uploaded directly (see /api/uploads). */
-export async function answerUploadTarget(publicId: string, token: string, questionId: string): Promise<UploadTarget> {
+export async function answerUploadTarget(
+  publicId: string,
+  token: string,
+  questionId: string,
+): Promise<UploadTarget> {
   return (await answerUpload(publicId, token, questionId)).target;
 }
 
@@ -368,10 +534,25 @@ export async function answerUploadTarget(publicId: string, token: string, questi
  * Attach a file to an answer: sent through the server (`File`), or already uploaded straight to
  * Blob storage by the browser (`{ blob, name }`).
  */
-export async function uploadAnswerFile(publicId: string, token: string, questionId: string, file: File | { blob: string; name: string }) {
-  const { response, target, allows } = await answerUpload(publicId, token, questionId);
+export async function uploadAnswerFile(
+  publicId: string,
+  token: string,
+  questionId: string,
+  file: File | { blob: string; name: string },
+) {
+  const { response, target, allows } = await answerUpload(
+    publicId,
+    token,
+    questionId,
+  );
   const id = newId("fil");
-  let stored: { key: string; size: number; mime: string; storage: string; name: string };
+  let stored: {
+    key: string;
+    size: number;
+    mime: string;
+    storage: string;
+    name: string;
+  };
   if (file instanceof File) {
     if (file.size > target.maxBytes) throw new RespondentError("tooLarge");
     const mime = file.type || "application/octet-stream";
@@ -380,7 +561,13 @@ export async function uploadAnswerFile(publicId: string, token: string, question
     const key = `${target.prefix}${id}-${safeName}`;
     const store = storage();
     await store.put(key, new Uint8Array(await file.arrayBuffer()), mime);
-    stored = { key, size: file.size, mime, storage: store.name, name: file.name };
+    stored = {
+      key,
+      size: file.size,
+      mime,
+      storage: store.name,
+      name: file.name,
+    };
   } else {
     const blob = await claimUpload(file.blob, target).catch(() => {
       throw new RespondentError("invalid");
@@ -389,11 +576,29 @@ export async function uploadAnswerFile(publicId: string, token: string, question
       await discardUpload(blob.key);
       throw new RespondentError("fileType");
     }
-    stored = { ...blob, storage: "blob", name: file.name || blob.key.split("/").pop()! };
+    stored = {
+      ...blob,
+      storage: "blob",
+      name: file.name || blob.key.split("/").pop()!,
+    };
   }
   const [row] = await db
     .insert(files)
-    .values({ id, workspaceId: response.workspaceId, responseId: response.id, storage: stored.storage, key: stored.key, name: stored.name.slice(0, 200), mime: stored.mime, size: stored.size })
-    .returning({ id: files.id, name: files.name, size: files.size, mime: files.mime });
+    .values({
+      id,
+      workspaceId: response.workspaceId,
+      responseId: response.id,
+      storage: stored.storage,
+      key: stored.key,
+      name: stored.name.slice(0, 200),
+      mime: stored.mime,
+      size: stored.size,
+    })
+    .returning({
+      id: files.id,
+      name: files.name,
+      size: files.size,
+      mime: files.mime,
+    });
   return row!;
 }

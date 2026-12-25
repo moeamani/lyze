@@ -13,9 +13,9 @@ import { NextResponse, type NextRequest } from "next/server";
  * Upload a session recording as the raw request body (audio/* or video/*), or, with direct uploads,
  * report one the browser already put in Blob storage (x-blob-pathname, empty body).
  * Headers: content-type, x-file-name (URI-encoded), x-duration-ms (from the browser's media element).
- * Transcription starts after the response is sent.
+ * Store the recording without automatic transcription.
  */
-/** Transcription runs after the response (`after`), within this time limit on serverless hosts. */
+/** Allow time for storing large recordings on serverless hosts. */
 export const maxDuration = 300;
 
 export async function POST(

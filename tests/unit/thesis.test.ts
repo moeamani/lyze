@@ -14,7 +14,7 @@ import { installThesis } from "@/server/services/thesis";
 import { thesisSurvey, thesisGuide, walkthroughForm } from "@/lib/thesis";
 import { allQuestions, formDocSchema } from "@/lib/forms/schema";
 import { guideDocSchema } from "@/lib/interviews/guide";
-import { nextStep } from "@/lib/forms/logic";
+import { nextStep, validateSubmission } from "@/lib/forms/logic";
 
 beforeAll(runMigrations);
 describe("thesis collection", () => {
@@ -43,6 +43,11 @@ describe("thesis collection", () => {
       expect(doc.logic[0]).toMatchObject({
         action: "end_form",
         screenOut: true,
+      });
+      expect(validateSubmission(doc, { consent: false })).toMatchObject({
+        ok: true,
+        screenOut: true,
+        message: "You have declined participation. Thank you.",
       });
       expect(nextStep(doc, 0, { consent: false })).toMatchObject({
         type: "end",

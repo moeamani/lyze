@@ -2,10 +2,24 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DirectUploadError, directUpload } from "@/lib/direct-upload";
-import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, CopyIcon, Loader2Icon, RotateCcwIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  CheckIcon,
+  CopyIcon,
+  Loader2Icon,
+  RotateCcwIcon,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { AnswerError, Answers, AnswerValue } from "@/lib/forms/answers";
-import { computeState, firstPage, nextStep, pruneHidden, validatePage, visibleQuestions } from "@/lib/forms/logic";
+import {
+  computeState,
+  firstPage,
+  nextStep,
+  pruneHidden,
+  validatePage,
+  visibleQuestions,
+} from "@/lib/forms/logic";
 import { localize } from "@/lib/forms/i18n";
 import { pipe } from "@/lib/forms/piping";
 import { seededShuffle } from "@/lib/forms/random";
@@ -18,7 +32,12 @@ import { Captcha } from "./captcha";
 type Screen =
   | { kind: "resume" }
   | { kind: "page" }
-  | { kind: "done"; title: string; message: string; tone: "success" | "neutral" }
+  | {
+      kind: "done";
+      title: string;
+      message: string;
+      tone: "success" | "neutral";
+    }
   | { kind: "blocked"; title: string; message: string };
 
 type SaveState = "idle" | "saving" | "saved" | "offline";
@@ -48,13 +67,20 @@ class ApiError extends Error {
   }
 }
 
-async function api<T>(publicId: string, action: string, body: unknown): Promise<T> {
+async function api<T>(
+  publicId: string,
+  action: string,
+  body: unknown,
+): Promise<T> {
   const res = await fetch(`/api/f/${publicId}/${action}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
   });
-  const data = (await res.json().catch(() => ({}))) as { error?: string; details?: Record<string, AnswerError> };
+  const data = (await res.json().catch(() => ({}))) as {
+    error?: string;
+    details?: Record<string, AnswerError>;
+  };
   if (!res.ok) throw new ApiError(data.error ?? "server", data.details);
   return data as T;
 }
@@ -84,7 +110,12 @@ function deviceId() {
   return id;
 }
 
-type ResumePayload = { token: string; answers: Answers; pageId: string | null; doc: FormDoc };
+type ResumePayload = {
+  token: string;
+  answers: Answers;
+  pageId: string | null;
+  doc: FormDoc;
+};
 
 export function FormRunner({
   doc: rawDoc,
@@ -132,13 +163,17 @@ export function FormRunner({
 
   const pageQuestions = useMemo(() => {
     const visible = visibleQuestions(page, state);
-    return page.shuffleQuestions ? seededShuffle(visible, `${seed}:${page.id}`) : visible;
+    return page.shuffleQuestions
+      ? seededShuffle(visible, `${seed}:${page.id}`)
+      : visible;
   }, [page, state, seed]);
 
   const numbering = useMemo(() => {
     const map = new Map<string, number>();
     let n = 0;
-    for (const p of doc.pages) for (const q of p.questions) if (state.visible.has(q.id)) map.set(q.id, ++n);
+    for (const p of doc.pages)
+      for (const q of p.questions)
+        if (state.visible.has(q.id)) map.set(q.id, ++n);
     return map;
   }, [doc, state]);
 
@@ -156,7 +191,9 @@ export function FormRunner({
       setToken(payload.token);
       setBaseDoc(payload.doc);
       setAnswers(payload.answers);
-      const idx = payload.pageId ? payload.doc.pages.findIndex((p) => p.id === payload.pageId) : -1;
+      const idx = payload.pageId
+        ? payload.doc.pages.findIndex((p) => p.id === payload.pageId)
+        : -1;
       if (idx >= 0) {
         // Rebuild the path the respondent took (through any logic) so "Back" still works.
         const resumed = localize(payload.doc, lang);
@@ -171,7 +208,8 @@ export function FormRunner({
         setHistory(at === idx ? path : []);
         setPageIndex(idx);
       }
-      if (payload.doc.settings.allowResume) storageSet(resumeKey, payload.token);
+      if (payload.doc.settings.allowResume)
+        storageSet(resumeKey, payload.token);
     },
     [resumeKey, lang],
   );
@@ -184,7 +222,10 @@ export function FormRunner({
         inviteRequired: [labels.inviteTitle, labels.inviteMessage],
         notFound: [labels.notFoundTitle, labels.notFoundMessage],
       };
-      const [title, message] = map[code] ?? [labels.errorTitle, labels.errorMessage];
+      const [title, message] = map[code] ?? [
+        labels.errorTitle,
+        labels.errorMessage,
+      ];
       setScreen({ kind: "blocked", title, message });
       if (code !== "server") storageSet(resumeKey, null);
     },
@@ -195,11 +236,18 @@ export function FormRunner({
     const saved = resumeToken || storageGet(resumeKey);
     setBusy(true);
     try {
-      if (saved) applyResume(await api<ResumePayload>(publicId!, "resume", { token: saved }));
+      if (saved)
+        applyResume(
+          await api<ResumePayload>(publicId!, "resume", { token: saved }),
+        );
       setScreen({ kind: "page" });
     } catch (e) {
       storageSet(resumeKey, null);
-      if (e instanceof ApiError && (e.code === "closed" || e.code === "alreadyResponded")) block(e.code);
+      if (
+        e instanceof ApiError &&
+        (e.code === "closed" || e.code === "alreadyResponded")
+      )
+        block(e.code);
       else setScreen({ kind: "page" });
     } finally {
       setBusy(false);
@@ -229,26 +277,41 @@ export function FormRunner({
         const isResume = Object.keys(payload.answers).length > 0;
         setToken(payload.token);
         if (isResume) applyResume(payload);
-        else if (payload.doc.settings.allowResume && !manualEntry) storageSet(resumeKey, payload.token);
+        else if (payload.doc.settings.allowResume && !manualEntry)
+          storageSet(resumeKey, payload.token);
         return payload.token;
       } catch (e) {
         starting.current = null;
-        if (e instanceof ApiError) block(e.code === "rateLimited" ? "server" : e.code);
+        if (e instanceof ApiError)
+          block(e.code === "rateLimited" ? "server" : e.code);
         else setSaveState("offline");
         return null;
       }
     })();
     return starting.current;
-  }, [live, token, publicId, inviteToken, lang, embed, applyResume, resumeKey, block, manualEntry]);
+  }, [
+    live,
+    token,
+    publicId,
+    inviteToken,
+    lang,
+    embed,
+    applyResume,
+    resumeKey,
+    block,
+    manualEntry,
+  ]);
 
   const dirty = useRef<Set<string>>(new Set());
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // A late autosave must not replace the submitted or screened-out confirmation.
+  const savingStopped = useRef(false);
   const answersRef = useRef(answers);
   answersRef.current = answers;
 
   const flush = useCallback(
     async (pageId?: string) => {
-      if (!live) return;
+      if (!live || savingStopped.current) return;
       if (saveTimer.current) clearTimeout(saveTimer.current);
       const t = await ensureToken();
       if (!t) return;
@@ -263,7 +326,12 @@ export function FormRunner({
         setSaveState("saved");
       } catch (e) {
         keys.forEach((k) => dirty.current.add(k));
-        if (e instanceof ApiError && (e.code === "closed" || e.code === "alreadyResponded")) block(e.code);
+        if (
+          !savingStopped.current &&
+          e instanceof ApiError &&
+          (e.code === "closed" || e.code === "alreadyResponded")
+        )
+          block(e.code);
         else setSaveState("offline");
       }
     },
@@ -301,7 +369,13 @@ export function FormRunner({
     requestAnimationFrame(() => {
       headingRef.current?.focus({ preventScroll: true });
       (embed ? rootRef.current : null)?.scrollIntoView({ block: "start" });
-      if (!embed) window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      if (!embed)
+        window.scrollTo({
+          top: 0,
+          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+            ? "auto"
+            : "smooth",
+        });
     });
   };
 
@@ -311,7 +385,9 @@ export function FormRunner({
       if (!first) return;
       const el = document.getElementById(`q-${first.id}`);
       el?.scrollIntoView({ block: "center" });
-      const focusable = el?.querySelector<HTMLElement>("input, textarea, select, button");
+      const focusable = el?.querySelector<HTMLElement>(
+        "input, textarea, select, button",
+      );
       focusable?.focus({ preventScroll: true });
     });
   };
@@ -319,7 +395,12 @@ export function FormRunner({
   const upload = useCallback(
     async (questionId: string, file: File): Promise<UploadedFile> => {
       if (!live) {
-        const fake = { id: `preview-${crypto.randomUUID()}`, name: file.name, size: file.size, mime: file.type };
+        const fake = {
+          id: `preview-${crypto.randomUUID()}`,
+          name: file.name,
+          size: file.size,
+          mime: file.type,
+        };
         setFileInfo((m) => ({ ...m, [fake.id]: fake }));
         return fake;
       }
@@ -331,18 +412,38 @@ export function FormRunner({
       // On Vercel the file goes straight to Blob storage first; the server then records it.
       let pathname: string | null = null;
       try {
-        pathname = await directUpload(file, file.name, { kind: "answer", publicId, token: t, questionId });
+        pathname = await directUpload(file, file.name, {
+          kind: "answer",
+          publicId,
+          token: t,
+          questionId,
+        });
       } catch (e) {
-        throw new Error(e instanceof DirectUploadError && e.status === 413 ? labels.fileTooLarge : labels.errorMessage);
+        throw new Error(
+          e instanceof DirectUploadError && e.status === 413
+            ? labels.fileTooLarge
+            : labels.errorMessage,
+        );
       }
       if (pathname) {
         body.set("blob", pathname);
         body.set("name", file.name);
       } else body.set("file", file);
-      const res = await fetch(`/api/f/${publicId}/upload`, { method: "POST", body });
-      const data = (await res.json().catch(() => ({}))) as UploadedFile & { error?: string };
+      const res = await fetch(`/api/f/${publicId}/upload`, {
+        method: "POST",
+        body,
+      });
+      const data = (await res.json().catch(() => ({}))) as UploadedFile & {
+        error?: string;
+      };
       if (!res.ok) {
-        throw new Error(data.error === "tooLarge" ? labels.fileTooLarge : data.error === "fileType" ? labels.fileType : labels.errorMessage);
+        throw new Error(
+          data.error === "tooLarge"
+            ? labels.fileTooLarge
+            : data.error === "fileType"
+              ? labels.fileType
+              : labels.errorMessage,
+        );
       }
       setFileInfo((m) => ({ ...m, [data.id]: data }));
       return data;
@@ -360,22 +461,34 @@ export function FormRunner({
       setNotice(labels.captcha);
       return;
     }
+    savingStopped.current = true;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
     const t = await ensureToken();
-    if (!t) return;
+    if (!t) {
+      savingStopped.current = false;
+      return;
+    }
     setBusy(true);
     setNotice(null);
     try {
-      const res = await api<{ status: string; message?: string }>(publicId!, "submit", {
-        token: t,
-        answers: clean,
-        website: honeypot.current?.value || undefined,
-        captcha: captchaToken,
-      });
+      const res = await api<{ status: string; message?: string }>(
+        publicId!,
+        "submit",
+        {
+          token: t,
+          answers: clean,
+          website: honeypot.current?.value || undefined,
+          captcha: captchaToken,
+        },
+      );
       storageSet(resumeKey, null);
       finish(res.status, res.message);
     } catch (e) {
+      savingStopped.current = false;
       if (e instanceof ApiError && e.code === "invalid" && e.details) {
-        const idx = doc.pages.findIndex((p) => p.questions.some((q) => e.details![q.id]));
+        const idx = doc.pages.findIndex((p) =>
+          p.questions.some((q) => e.details![q.id]),
+        );
         if (idx >= 0) {
           setPageIndex(idx);
           setErrors(e.details);
@@ -384,8 +497,21 @@ export function FormRunner({
           return;
         }
       }
-      if (e instanceof ApiError && (e.code === "closed" || e.code === "alreadyResponded" || e.code === "notFound")) block(e.code);
-      else setNotice(e instanceof ApiError && e.code === "rateLimited" ? labels.rateLimited : e instanceof ApiError && e.code === "captcha" ? labels.captcha : labels.errorMessage);
+      if (
+        e instanceof ApiError &&
+        (e.code === "closed" ||
+          e.code === "alreadyResponded" ||
+          e.code === "notFound")
+      )
+        block(e.code);
+      else
+        setNotice(
+          e instanceof ApiError && e.code === "rateLimited"
+            ? labels.rateLimited
+            : e instanceof ApiError && e.code === "captcha"
+              ? labels.captcha
+              : labels.errorMessage,
+        );
     } finally {
       setBusy(false);
     }
@@ -393,14 +519,26 @@ export function FormRunner({
 
   const finish = (status: string, message?: string) => {
     if (status === "screened_out" || status === "over_quota") {
-      const title = status === "over_quota" ? labels.overQuotaTitle : labels.screenedOutTitle;
-      const fallback = status === "over_quota" ? labels.overQuotaMessage : labels.screenedOutMessage;
-      setScreen({ kind: "done", title, message: message || fallback, tone: "neutral" });
+      const title =
+        status === "over_quota"
+          ? labels.overQuotaTitle
+          : labels.screenedOutTitle;
+      const fallback =
+        status === "over_quota"
+          ? labels.overQuotaMessage
+          : labels.screenedOutMessage;
+      setScreen({
+        kind: "done",
+        title,
+        message: message || fallback,
+        tone: "neutral",
+      });
     } else {
       setScreen({
         kind: "done",
         title: doc.settings.thankYouTitle || labels.thankYouTitle,
-        message: message || doc.settings.thankYouMessage || labels.thankYouMessage,
+        message:
+          message || doc.settings.thankYouMessage || labels.thankYouMessage,
         tone: "success",
       });
     }
@@ -452,7 +590,14 @@ export function FormRunner({
   useEffect(() => {
     if (!embed || !rootRef.current || window.parent === window) return;
     const ro = new ResizeObserver(() => {
-      window.parent.postMessage({ type: "lyze:resize", id: publicId, height: document.documentElement.scrollHeight }, "*");
+      window.parent.postMessage(
+        {
+          type: "lyze:resize",
+          id: publicId,
+          height: document.documentElement.scrollHeight,
+        },
+        "*",
+      );
     });
     ro.observe(document.body);
     return () => ro.disconnect();
@@ -461,16 +606,25 @@ export function FormRunner({
   // ── Render ────────────────────────────────────────────────────────────────
   const isLast = nextStep(doc, pageIndex, answers, state).type === "end";
   const totalPages = doc.pages.length;
-  const progress = screen.kind === "done" ? 100 : Math.round((pageIndex / Math.max(1, totalPages)) * 100);
+  const progress =
+    screen.kind === "done"
+      ? 100
+      : Math.round((pageIndex / Math.max(1, totalPages)) * 100);
   const theme = doc.settings.theme;
-  const resumeUrl = token && publicId && typeof window !== "undefined" ? `${window.location.origin}/f/${publicId}?resume=${token}` : "";
+  const resumeUrl =
+    token && publicId && typeof window !== "undefined"
+      ? `${window.location.origin}/f/${publicId}?resume=${token}`
+      : "";
 
   return (
     <div
       ref={rootRef}
       className={cn(
         "form-theme flex min-h-full flex-col",
-        !embed && (theme.background === "tinted" ? "bg-[color-mix(in_oklab,var(--accent-soft)_45%,var(--background))]" : "bg-muted/40"),
+        !embed &&
+          (theme.background === "tinted"
+            ? "bg-[color-mix(in_oklab,var(--accent-soft)_45%,var(--background))]"
+            : "bg-muted/40"),
         className,
       )}
       data-accent={theme.accent}
@@ -479,11 +633,26 @@ export function FormRunner({
       dir={languageDir(lang)}
     >
       {mode === "preview" && (
-        <div className="bg-accent-soft px-4 py-1.5 text-center text-xs font-medium text-accent-soft-foreground">{labels.previewBanner}</div>
+        <div className="bg-accent-soft px-4 py-1.5 text-center text-xs font-medium text-accent-soft-foreground">
+          {labels.previewBanner}
+        </div>
       )}
       {doc.settings.progressBar && totalPages > 1 && screen.kind === "page" && (
-        <div className="sticky top-0 z-10 h-1 w-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} aria-label={fmt(labels.progress, { current: pageIndex + 1, total: totalPages })}>
-          <div className="h-full bg-primary transition-[width] duration-300 ease-out" style={{ width: `${Math.max(progress, 3)}%` }} />
+        <div
+          className="sticky top-0 z-10 h-1 w-full bg-muted"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={progress}
+          aria-label={fmt(labels.progress, {
+            current: pageIndex + 1,
+            total: totalPages,
+          })}
+        >
+          <div
+            className="h-full bg-primary transition-[width] duration-300 ease-out"
+            style={{ width: `${Math.max(progress, 3)}%` }}
+          />
         </div>
       )}
 
@@ -512,18 +681,33 @@ export function FormRunner({
         )}
 
         {screen.kind === "resume" && (
-          <section className="flex flex-1 flex-col items-center justify-center gap-4 py-10 text-center animate-in fade-in-0 duration-300">
+          <section className="flex flex-1 animate-in flex-col items-center justify-center gap-4 py-10 text-center duration-300 fade-in-0">
             <Mascot mood="happy" />
-            <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-semibold text-balance outline-none">
+            <h1
+              ref={headingRef}
+              tabIndex={-1}
+              className="text-2xl font-semibold text-balance outline-none"
+            >
               {doc.title}
             </h1>
             <p className="text-muted-foreground">{labels.welcomeBack}</p>
             <div className="flex flex-col gap-2 sm:flex-row">
-              <button type="button" onClick={continueSaved} disabled={busy} className={primaryButton}>
-                {busy && <Loader2Icon className="size-4 animate-spin" aria-hidden />}
+              <button
+                type="button"
+                onClick={continueSaved}
+                disabled={busy}
+                className={primaryButton}
+              >
+                {busy && (
+                  <Loader2Icon className="size-4 animate-spin" aria-hidden />
+                )}
                 {labels.continue}
               </button>
-              <button type="button" onClick={startOver} className={secondaryButton}>
+              <button
+                type="button"
+                onClick={startOver}
+                className={secondaryButton}
+              >
                 {labels.startOver}
               </button>
             </div>
@@ -531,21 +715,35 @@ export function FormRunner({
         )}
 
         {(screen.kind === "done" || screen.kind === "blocked") && (
-          <section className="flex flex-1 flex-col items-center justify-center gap-3 py-12 text-center animate-in fade-in-0 zoom-in-95 duration-300" aria-live="polite">
+          <section
+            className="flex flex-1 animate-in flex-col items-center justify-center gap-3 py-12 text-center duration-300 fade-in-0 zoom-in-95"
+            aria-live="polite"
+          >
             {screen.kind === "done" && screen.tone === "success" ? (
-              <span className="grid size-16 place-items-center rounded-full bg-primary text-primary-foreground animate-in zoom-in-50 duration-500">
+              <span className="grid size-16 animate-in place-items-center rounded-full bg-primary text-primary-foreground duration-500 zoom-in-50">
                 <CheckIcon className="size-8" strokeWidth={2.5} aria-hidden />
               </span>
             ) : (
               <Mascot mood={screen.kind === "blocked" ? "sleepy" : "happy"} />
             )}
-            <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-semibold text-balance outline-none">
+            <h1
+              ref={headingRef}
+              tabIndex={-1}
+              className="text-2xl font-semibold text-balance outline-none"
+            >
               {screen.title}
             </h1>
-            <p className="max-w-md text-balance text-muted-foreground">{screen.message}</p>
+            <p className="max-w-md text-balance text-muted-foreground">
+              {screen.message}
+            </p>
             {mode === "preview" && (
-              <button type="button" onClick={restartPreview} className={cn(secondaryButton, "mt-4")}>
-                <RotateCcwIcon className="size-4" aria-hidden /> {labels.startOver}
+              <button
+                type="button"
+                onClick={restartPreview}
+                className={cn(secondaryButton, "mt-4")}
+              >
+                <RotateCcwIcon className="size-4" aria-hidden />{" "}
+                {labels.startOver}
               </button>
             )}
           </section>
@@ -563,30 +761,58 @@ export function FormRunner({
             <header className="mb-6 space-y-2 text-center">
               {pageIndex === 0 || history.length === 0 ? (
                 <>
-                  <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-semibold text-balance outline-none sm:text-3xl">
+                  <h1
+                    ref={headingRef}
+                    tabIndex={-1}
+                    className="text-2xl font-semibold text-balance outline-none sm:text-3xl"
+                  >
                     {doc.title}
                   </h1>
-                  {doc.description && <p className="mx-auto max-w-md text-pretty whitespace-pre-line text-muted-foreground">{doc.description}</p>}
+                  {doc.description && (
+                    <p className="mx-auto max-w-md text-pretty whitespace-pre-line text-muted-foreground">
+                      {doc.description}
+                    </p>
+                  )}
                 </>
               ) : (
-                <p className="text-sm font-medium text-muted-foreground">{doc.title}</p>
+                <p className="text-sm font-medium text-muted-foreground">
+                  {doc.title}
+                </p>
               )}
               {(page.title || page.description) && (
-                <div className={cn("space-y-1", pageIndex === 0 && history.length === 0 && "pt-4")}>
+                <div
+                  className={cn(
+                    "space-y-1",
+                    pageIndex === 0 && history.length === 0 && "pt-4",
+                  )}
+                >
                   {page.title &&
                     (history.length === 0 ? (
-                      <h2 className="text-xl font-semibold">{pipe(page.title, doc, answers)}</h2>
+                      <h2 className="text-xl font-semibold">
+                        {pipe(page.title, doc, answers)}
+                      </h2>
                     ) : (
-                      <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-semibold text-balance outline-none">
+                      <h1
+                        ref={headingRef}
+                        tabIndex={-1}
+                        className="text-2xl font-semibold text-balance outline-none"
+                      >
                         {pipe(page.title, doc, answers)}
                       </h1>
                     ))}
-                  {page.description && <p className="whitespace-pre-line text-muted-foreground">{pipe(page.description, doc, answers)}</p>}
+                  {page.description && (
+                    <p className="whitespace-pre-line text-muted-foreground">
+                      {pipe(page.description, doc, answers)}
+                    </p>
+                  )}
                 </div>
               )}
               {history.length > 0 && !page.title && (
                 <h1 ref={headingRef} tabIndex={-1} className="sr-only">
-                  {fmt(labels.progress, { current: pageIndex + 1, total: totalPages })}
+                  {fmt(labels.progress, {
+                    current: pageIndex + 1,
+                    total: totalPages,
+                  })}
                 </h1>
               )}
             </header>
@@ -596,10 +822,18 @@ export function FormRunner({
                 <QuestionBlock
                   key={q.id}
                   question={q}
-                  number={doc.settings.showQuestionNumbers ? numbering.get(q.id) : undefined}
+                  number={
+                    doc.settings.showQuestionNumbers
+                      ? numbering.get(q.id)
+                      : undefined
+                  }
                   required={state.required.has(q.id)}
                   title={pipe(q.title, doc, answers)}
-                  description={q.description ? pipe(q.description, doc, answers) : undefined}
+                  description={
+                    q.description
+                      ? pipe(q.description, doc, answers)
+                      : undefined
+                  }
                   error={errors[q.id]}
                   labels={labels}
                 >
@@ -622,54 +856,107 @@ export function FormRunner({
             </div>
 
             {/* Honeypot: hidden from people and assistive tech; bots tend to fill it. */}
-            <div aria-hidden className="absolute -start-[9999px] size-px overflow-hidden">
+            <div
+              aria-hidden
+              className="absolute -start-[9999px] size-px overflow-hidden"
+            >
               <label>
                 Website
-                <input ref={honeypot} type="text" name="website" tabIndex={-1} autoComplete="off" />
+                <input
+                  ref={honeypot}
+                  type="text"
+                  name="website"
+                  tabIndex={-1}
+                  autoComplete="off"
+                />
               </label>
             </div>
 
-            {isLast && needsCaptcha && <Captcha siteKey={captchaSiteKey!} onToken={setCaptchaToken} />}
+            {isLast && needsCaptcha && (
+              <Captcha siteKey={captchaSiteKey!} onToken={setCaptchaToken} />
+            )}
 
             {notice && (
-              <p role="alert" className="mt-8 rounded-xl border border-destructive/30 bg-destructive/8 px-4 py-3 text-sm text-destructive">
+              <p
+                role="alert"
+                className="mt-8 rounded-xl border border-destructive/30 bg-destructive/8 px-4 py-3 text-sm text-destructive"
+              >
                 {notice}
               </p>
             )}
 
             <div className="sticky bottom-0 -mx-4 mt-6 flex items-center gap-2 border-t bg-background/90 px-4 py-3 backdrop-blur-md sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0 sm:backdrop-blur-none">
               {history.length > 0 && (
-                <button type="button" onClick={back} className={secondaryButton}>
-                  <ArrowLeftIcon className="size-4 rtl:rotate-180" aria-hidden />
+                <button
+                  type="button"
+                  onClick={back}
+                  className={secondaryButton}
+                >
+                  <ArrowLeftIcon
+                    className="size-4 rtl:rotate-180"
+                    aria-hidden
+                  />
                   {labels.back}
                 </button>
               )}
-              <button type="submit" disabled={busy} className={cn(primaryButton, "ms-auto min-w-32")}>
-                {busy && <Loader2Icon className="size-4 animate-spin" aria-hidden />}
-                {busy ? labels.submitting : isLast ? labels.submit : labels.next}
-                {!busy && !isLast && <ArrowRightIcon className="size-4 rtl:rotate-180" aria-hidden />}
+              <button
+                type="submit"
+                disabled={busy}
+                className={cn(primaryButton, "ms-auto min-w-32")}
+              >
+                {busy && (
+                  <Loader2Icon className="size-4 animate-spin" aria-hidden />
+                )}
+                {busy
+                  ? labels.submitting
+                  : isLast
+                    ? labels.submit
+                    : labels.next}
+                {!busy && !isLast && (
+                  <ArrowRightIcon
+                    className="size-4 rtl:rotate-180"
+                    aria-hidden
+                  />
+                )}
               </button>
             </div>
 
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
               <span aria-live="polite">
-                {totalPages > 1 && fmt(labels.progress, { current: pageIndex + 1, total: totalPages })}
+                {totalPages > 1 &&
+                  fmt(labels.progress, {
+                    current: pageIndex + 1,
+                    total: totalPages,
+                  })}
                 {saveState === "saving" && ` · ${labels.saving}`}
                 {saveState === "saved" && ` · ${labels.saved}`}
                 {saveState === "offline" && ` · ${labels.offline}`}
               </span>
               {live && doc.settings.allowResume && token && (
-                <button type="button" className="min-h-10 underline-offset-4 hover:text-foreground hover:underline" onClick={() => setShowResumeLink((s) => !s)} aria-expanded={showResumeLink}>
+                <button
+                  type="button"
+                  className="min-h-10 underline-offset-4 hover:text-foreground hover:underline"
+                  onClick={() => setShowResumeLink((s) => !s)}
+                  aria-expanded={showResumeLink}
+                >
                   {labels.saveLater}
                 </button>
               )}
             </div>
             {showResumeLink && resumeUrl && (
-              <div className="mt-3 rounded-xl border bg-card p-4 text-sm shadow-soft animate-in fade-in-0 slide-in-from-bottom-1 duration-200">
+              <div className="mt-3 animate-in rounded-xl border bg-card p-4 text-sm shadow-soft duration-200 fade-in-0 slide-in-from-bottom-1">
                 <p className="font-medium">{labels.resumeTitle}</p>
-                <p className="mt-1 text-muted-foreground">{labels.resumeBody}</p>
+                <p className="mt-1 text-muted-foreground">
+                  {labels.resumeBody}
+                </p>
                 <div className="mt-3 flex gap-2">
-                  <input readOnly value={resumeUrl} aria-label={labels.resumeTitle} className="h-10 min-w-0 flex-1 rounded-lg border bg-muted px-3 text-xs" onFocus={(e) => e.target.select()} />
+                  <input
+                    readOnly
+                    value={resumeUrl}
+                    aria-label={labels.resumeTitle}
+                    className="h-10 min-w-0 flex-1 rounded-lg border bg-muted px-3 text-xs"
+                    onFocus={(e) => e.target.select()}
+                  />
                   <button
                     type="button"
                     className={cn(secondaryButton, "h-10 min-h-0")}
@@ -680,7 +967,11 @@ export function FormRunner({
                       setTimeout(() => setCopied(false), 2000);
                     }}
                   >
-                    {copied ? <CheckIcon className="size-4" aria-hidden /> : <CopyIcon className="size-4" aria-hidden />}
+                    {copied ? (
+                      <CheckIcon className="size-4" aria-hidden />
+                    ) : (
+                      <CopyIcon className="size-4" aria-hidden />
+                    )}
                     {copied ? labels.copied : labels.copy}
                   </button>
                 </div>
@@ -751,8 +1042,16 @@ function QuestionBlock({
       )}
     >
       <div className="mb-4 space-y-1">
-        <TitleTag id={titleId} {...(TitleTag === "label" ? { htmlFor: inputId } : {})} className="block text-[1.05rem] leading-snug font-medium text-pretty">
-          {number !== undefined && <span className="me-1.5 text-muted-foreground tabular-nums">{number}.</span>}
+        <TitleTag
+          id={titleId}
+          {...(TitleTag === "label" ? { htmlFor: inputId } : {})}
+          className="block text-[1.05rem] leading-snug font-medium text-pretty"
+        >
+          {number !== undefined && (
+            <span className="me-1.5 text-muted-foreground tabular-nums">
+              {number}.
+            </span>
+          )}
           {title}
           {required ? (
             <span className="ms-1 text-destructive" aria-hidden>
@@ -762,14 +1061,21 @@ function QuestionBlock({
           {required && <span className="sr-only"> ({labels.required})</span>}
         </TitleTag>
         {description && (
-          <p id={descId} className="text-sm whitespace-pre-line text-muted-foreground">
+          <p
+            id={descId}
+            className="text-sm whitespace-pre-line text-muted-foreground"
+          >
             {description}
           </p>
         )}
       </div>
       {children({ inputId, describedBy })}
       {error && (
-        <p id={errId} className="mt-2 text-sm font-medium text-destructive" role="alert">
+        <p
+          id={errId}
+          className="mt-2 text-sm font-medium text-destructive"
+          role="alert"
+        >
           {labels.errors[error]}
         </p>
       )}
