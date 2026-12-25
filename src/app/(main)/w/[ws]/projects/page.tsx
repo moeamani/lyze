@@ -12,6 +12,8 @@ import { listGroups, listProjects } from "@/server/services/projects";
 import { ArchiveIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
+import Link from "next/link";
+import { THESIS_TITLE } from "@/lib/thesis";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("projects");
@@ -32,6 +34,7 @@ export default async function ProjectsPage({
   ]);
   const scope = { workspaceId: workspace.id, slug: workspace.slug };
   const canEdit = can(role, "content:edit");
+  const thesis = projects.find((project) => project.name === THESIS_TITLE);
 
   return (
     <PageContainer>
@@ -51,9 +54,15 @@ export default async function ProjectsPage({
             sheets from the thesis. TTQ omitted. Starts with zero responses.
             Review the English instruments and consent before publishing.
           </p>
-          <Button type="submit" variant="outline">
-            Open or set up thesis project
-          </Button>
+          {thesis ? (
+            <Button asChild variant="outline">
+              <Link href={`/w/${ws}/p/${thesis.id}`}>Open thesis project</Link>
+            </Button>
+          ) : (
+            <Button type="submit" variant="outline">
+              Open or set up thesis project
+            </Button>
+          )}
         </form>
       )}
 

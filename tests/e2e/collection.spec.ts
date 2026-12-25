@@ -59,7 +59,7 @@ test("sets up the thesis collection and publishes a survey with consent screenin
   expect(blocked.status()).toBe(404);
   await page.goto(`${root}/projects`);
   await page
-    .getByRole("button", { name: "Open or set up thesis project" })
+    .getByRole("link", { name: "Open thesis project", exact: true })
     .click();
   await expect(page).toHaveURL(project);
 });
