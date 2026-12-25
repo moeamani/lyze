@@ -71,24 +71,6 @@ function localizeQuestion(q: Question, t: Translation): Question {
 /** Common language codes offered in the builder (any BCP-47 code also works). */
 export const FORM_LANGUAGES: Record<string, string> = {
   en: "English",
-  es: "Español",
-  fr: "Français",
-  de: "Deutsch",
-  pt: "Português",
-  it: "Italiano",
-  nl: "Nederlands",
-  ar: "العربية",
-  fa: "فارسی",
-  he: "עברית",
-  hi: "हिन्दी",
-  zh: "中文",
-  ja: "日本語",
-  ko: "한국어",
-  tr: "Türkçe",
-  ru: "Русский",
-  uk: "Українська",
-  pl: "Polski",
-  sw: "Kiswahili",
 };
 
 const RTL_LANGS = new Set(["ar", "fa", "he", "ur"]);

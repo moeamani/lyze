@@ -54,7 +54,7 @@ export default async function PublicFormPage({ params, searchParams }: PageProps
     return <StatusPage lang={lang} title={labels.inviteTitle} message={labels.inviteMessage} />;
   }
 
-  const languages = [form.doc.settings.defaultLanguage, ...form.doc.settings.languages].map((code) => ({
+  const languages = ["en"].map((code) => ({
     code,
     label: FORM_LANGUAGES[code] ?? code,
   }));

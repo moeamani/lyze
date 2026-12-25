@@ -25,12 +25,6 @@ export async function respondentLabels(doc: FormDoc, lang: string): Promise<Runn
 
 /** Pick the form language: explicit ?lang, else the browser's preference, else the form default. */
 export function pickFormLanguage(doc: FormDoc, requested: string | undefined, acceptLanguage: string | null): string {
-  const available = [doc.settings.defaultLanguage, ...doc.settings.languages];
-  if (requested && available.includes(requested)) return requested;
-  for (const part of (acceptLanguage ?? "").split(",")) {
-    const tag = part.split(";")[0]!.trim().toLowerCase();
-    const match = available.find((l) => l.toLowerCase() === tag) ?? available.find((l) => l.toLowerCase() === tag.split("-")[0]);
-    if (match) return match;
-  }
-  return doc.settings.defaultLanguage;
+  void [doc, requested, acceptLanguage];
+  return "en";
 }
