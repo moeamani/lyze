@@ -1,39 +1,25 @@
 "use client";
 
-import { useActionFeedback } from "@/components/common/use-action-feedback";
-import { Button } from "@/components/ui/button";
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
-import { createWorkspaceSchema } from "@/lib/validation";
-import { createWorkspaceAction } from "@/server/actions/workspaces";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2Icon, SparklesIcon } from "lucide-react";
-import { useTranslations } from "next-intl";
 import { useTransition } from "react";
 import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useTranslations } from "next-intl";
+import { Loader2Icon, SparklesIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { createWorkspaceSchema } from "@/lib/validation";
+import { createWorkspaceAction } from "@/server/actions/workspaces";
+import { useActionFeedback } from "@/components/common/use-action-feedback";
+import { cn } from "@/lib/utils";
 
-export function CreateWorkspaceForm({
-  suggestedName,
-  offerDemo,
-}: {
-  suggestedName: string;
-  offerDemo: boolean;
-}) {
+export function CreateWorkspaceForm({ suggestedName, offerDemo }: { suggestedName: string; offerDemo: boolean }) {
   const t = useTranslations("onboarding");
   const feedback = useActionFeedback();
   const [pending, startTransition] = useTransition();
   const form = useForm({
     resolver: zodResolver(createWorkspaceSchema),
-    defaultValues: { name: suggestedName, withDemo: false },
+    defaultValues: { name: suggestedName, withDemo: offerDemo },
   });
 
   const onSubmit = form.handleSubmit((values) =>
@@ -52,19 +38,14 @@ export function CreateWorkspaceForm({
             <FormItem>
               <FormLabel>{t("nameLabel")}</FormLabel>
               <FormControl>
-                <Input
-                  autoFocus
-                  autoComplete="organization"
-                  placeholder={t("namePlaceholder")}
-                  {...field}
-                />
+                <Input autoFocus autoComplete="organization" placeholder={t("namePlaceholder")} {...field} />
               </FormControl>
               <FormDescription>{t("nameHint")}</FormDescription>
               <FormMessage />
             </FormItem>
           )}
         />
-        {false && offerDemo && (
+        {offerDemo && (
           <FormField
             control={form.control}
             name="withDemo"
@@ -86,15 +67,10 @@ export function CreateWorkspaceForm({
                   </FormControl>
                   <span className="grid gap-0.5">
                     <span className="flex items-center gap-1.5 text-sm font-medium">
-                      <SparklesIcon
-                        className="size-4 text-primary"
-                        aria-hidden
-                      />
+                      <SparklesIcon className="size-4 text-primary" aria-hidden />
                       {t("demoLabel")}
                     </span>
-                    <span className="text-sm text-muted-foreground">
-                      {t("demoHint")}
-                    </span>
+                    <span className="text-sm text-muted-foreground">{t("demoHint")}</span>
                   </span>
                 </label>
               </FormItem>

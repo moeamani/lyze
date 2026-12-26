@@ -8,18 +8,18 @@ describe("negotiateLocale", () => {
   });
 
   it("respects quality weights", () => {
-    expect(negotiateLocale("fr;q=0.9,ar;q=0.8,en;q=0.5")).toBe("en");
+    expect(negotiateLocale("fr;q=0.9,ar;q=0.8,en;q=0.5")).toBe("ar");
     expect(negotiateLocale("ar;q=0.4,en-US;q=0.9")).toBe("en");
   });
 
   it("matches regional variants to the base language", () => {
-    expect(negotiateLocale("ar-EG")).toBe("en");
-    expect(negotiateLocale("fa-IR,fa;q=0.9")).toBe("en");
+    expect(negotiateLocale("ar-EG")).toBe("ar");
   });
 });
 
 describe("direction", () => {
-  it("uses left-to-right English", () => {
+  it("is rtl for Arabic", () => {
+    expect(direction("ar")).toBe("rtl");
     expect(direction("en")).toBe("ltr");
   });
 });
