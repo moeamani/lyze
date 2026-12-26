@@ -7,8 +7,13 @@ import { inflateSync, unzlibSync } from "fflate";
  * where the text position moves down. Scanned PDFs (images only) have no text to find.
  */
 
-const latin1 = new TextDecoder("latin1");
-const toLatin1 = (u8: Uint8Array) => latin1.decode(u8);
+// One char per byte. Not TextDecoder("latin1"): that label means windows-1252, which remaps
+// bytes 0x80–0x9F and corrupts compressed streams on round trip.
+function toLatin1(u8: Uint8Array): string {
+  let s = "";
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000));
+  return s;
+}
 const toBytes = (s: string) => Uint8Array.from(s, (c) => c.charCodeAt(0) & 0xff);
 
 type Obj = { dict: string; stream: Uint8Array | null };
